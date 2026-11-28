@@ -1,9 +1,14 @@
+import java.util.ArrayList;
 public abstract class Horse {
 
     // Common fields for all horses
     private String name;
     private int age;
     private boolean isAvailable;
+    // Since one horse can have several owners,
+    // so their IDs and names are stored in lists.
+    private ArrayList<Integer> ownerIds = new ArrayList<>();
+    private ArrayList<String> ownerNames = new ArrayList<>();
 
     // Constructor
     public Horse(String name, int age, boolean isAvailable) {
@@ -35,6 +40,14 @@ public abstract class Horse {
 
     public void setAvailable(boolean available) {
         isAvailable = available;
+    }
+
+    // Other
+    public void addOwnerId(int ownerId) {
+        ownerIds.add(ownerId);
+    }
+    public void addOwnerName(String ownerName) {
+        ownerNames.add(ownerName);
     }
 
     // Base methods intended to be overridden by all horse subclasses

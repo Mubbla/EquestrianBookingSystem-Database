@@ -1,29 +1,20 @@
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
 
 public class Main {
 
     public static void main(String[] args) {
 
-        /*try (Connection connection = DatabaseConnection.getConnection()) {
-            System.out.println("Ansluten till: " + connection.getCatalog());
-        } catch (SQLException e) {
-            System.out.println("Databasanslutningen misslyckades: " + e.getMessage());
-            return;
-        }*/
+        try (Connection connection = DatabaseConnection.getConnection()) {
+            DatabaseService databaseService = new DatabaseService(connection);
+            ArrayList<Horse> horses = databaseService.getAllHorses();
 
-        try (Connection conn = DatabaseConnection.getConnection()) {
-            DatabaseService database = new DatabaseService(conn);
-
-            for (Pony pony : database.getAllPonies()) {
-                System.out.println("Ponny: " + pony.getName());
-            }
-
-            for (FullSizeHorse horse : database.getAllFullSizeHorses()) {
-                System.out.println("Stor häst: " + horse.getName());
+            for (Horse horse : horses) {
+                System.out.println(horse.getName());
             }
         } catch (SQLException e) {
-            System.out.println("Kunde inte hämta hästar: " + e.getMessage());
+            System.out.println("Databasfelet: " + e.getMessage());
         }
 
         ConsoleUI ui = new ConsoleUI();
