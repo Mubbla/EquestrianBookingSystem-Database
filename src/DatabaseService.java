@@ -23,6 +23,10 @@ public class DatabaseService {
         return allHorses;
     }
 
+    // ============================================================
+    // HORSE FUNCTIONS
+    // ============================================================
+
     public ArrayList<Pony> getAllPonies() throws SQLException {
 
         // Creates list to be filled and returned.
@@ -98,7 +102,8 @@ public class DatabaseService {
         // LEFT JOIN keeps every full-size horse in the result,
         // even when HorseOwnership has no matching row.
         String sql = """
-            SELECT h.horse_id,
+            
+                SELECT h.horse_id,
                    h.name,
                    h.age,
                    fh.minimum_rider_age,
@@ -153,6 +158,43 @@ public class DatabaseService {
         }
 
         return fullSizeHorseList;
+    }
+
+    // ============================================================
+    // BOOKING FUNCTIONS
+    // ============================================================
+
+    public void createBooking(int studentId, int horseId, int lessonId)
+            throws SQLException {
+        // Defines the parameterized SQL statement for inserting a booking.
+        String sql = """
+            INSERT INTO Booking (student_id, horse_id, lesson_id)
+            VALUES (?, ?, ?)
+            """;
+
+        // Binds the method parameters to the placeholders(?) and executes the INSERT.
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, studentId);
+            pstmt.setInt(2, horseId);
+            pstmt.setInt(3, lessonId);
+            pstmt.executeUpdate();
+        }
+    }
+
+    public boolean cancelBooking(int bookingId) throws SQLException {
+
+        // Defines the parameterized SQL statement for inserting a booking.
+        String sql = """
+            UPDATE Booking
+            SET status = 'CANCELLED'
+            WHERE booking_id = ?
+              AND status = 'BOOKED'
+            """;
+        // Binds the method parameters to the placeholder(?) and executes the UPDATE.
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, bookingId);
+            return pstmt.executeUpdate() == 1;
+        }
     }
 
 } // Class
