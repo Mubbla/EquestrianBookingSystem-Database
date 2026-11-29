@@ -36,3 +36,4 @@ bin/
 # Other
 /target/
 /.idea/
+*.iml
