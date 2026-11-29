@@ -297,122 +297,71 @@ public class ConsoleUI {
             if (askAbort()) return;
         }
     }
-
     public void bookHorse() {
-
         while (true) {
-            printHorseTypeMenu();
-            int typeChoice = Integer.parseInt(enterAndValidateInput("Välj typ:", "horsetype"));
+            printHeader("Boka lektion");
 
-            Horse horse;
-            String horseName;
-            boolean booked;
+            int studentId = enterPositiveId("Ange elevens id:");
+            int horseId = enterPositiveId("Ange hästens id:");
+            int lessonId = enterPositiveId("Ange lektionens id:");
 
-            switch (typeChoice) {
-                case 1:
-                    printHeader("Ryttarinfo");
-                    int riderAgeInt = Integer.parseInt(enterAndValidateInput("Ålder:", "age"));
-
-                    printHeader("Hästinfo");
-                    horseName = enterAndValidateInput("Hästens namn:", "name");
-                    horse = findHorse(horseName);
-
-                    if (horse == null) {
-                        printHorseNotFound(horseName);
-                        break;
-                    }
-
-                    if (!(horse instanceof FullSizeHorse)) {
-                        printWrongHorseType(horse);
-                        break;
-                    }
-
-                    if (!horse.isAvailable()) {
-                        printHorseAlreadyBooked(horse);
-                        break;
-                    }
-
-                    booked = bookingHandler.tryBooking(horse, Integer.toString(riderAgeInt));
-
-                    if (booked) System.out.println("Bokningen lyckades!");
-                    else printBookingFailed(horse);
-
-                    break;
-
-                case 2:
-                    printHeader("Ryttarinfo");
-                    double riderLengthDouble = Double.parseDouble(
-                            enterAndValidateInput("Längd (meter):", "length"));
-
-                    printHeader("Hästinfo");
-                    horseName = enterAndValidateInput("Hästens namn:", "name");
-                    horse = findHorse(horseName);
-
-                    if (horse == null) {
-                        printHorseNotFound(horseName);
-                        break;
-                    }
-
-                    if (!(horse instanceof Pony)) {
-                        printWrongHorseType(horse);
-                        break;
-                    }
-
-                    if (!horse.isAvailable()) {
-                        printHorseAlreadyBooked(horse);
-                        break;
-                    }
-
-                    booked = bookingHandler.tryBooking(horse, Double.toString(riderLengthDouble));
-
-                    if (booked) System.out.println("Bokningen lyckades!");
-                    else printBookingFailed(horse);
-
-                    break;
-
-                case 3:
-                    System.out.println("Visa bokningskrav för att se om du kan kontakta ägaren!");
-                    break;
+            try {
+                databaseService.createBooking(studentId, horseId, lessonId);
+                System.out.println("Bokningen sparades!");
+            } catch (SQLException e) {
+                printError("Bokningen kunde inte sparas: " + e.getMessage());
             }
 
             if (askAbort()) return;
         }
     }
 
-    public void cancelBooking() {
-
+    private int enterPositiveId(String prompt) {
         while (true) {
-            printHeader("Avboka häst");
-            String horseName = enterAndValidateInput("Hästens namn:", "name");
+            System.out.print(prompt + " ");
+            String input = scanner.nextLine().trim();
 
-            boolean canceled = false;
-            boolean found = false;
-
-            for (Horse horse : horses) {
-
-                if (horse.getName().equalsIgnoreCase(horseName)) {
-                    found = true;
-
-                    if (horse instanceof Bookable && !(horse instanceof PrivateHorse)) {
-                        canceled = ((Bookable) horse).cancelBooking();
-                    } else if (horse instanceof PrivateHorse p) {
-
-                        if (p.getOwner().isContactable()) {
-                            System.out.println("Privatägd häst: Kontakta ägaren om du vill avboka!");
-                        } else {
-                            System.out.println("Privatägd häst kan inte avbokas via systemet.");
-                        }
-                    }
-                    break;
+            try {
+                int id = Integer.parseInt(input);
+                if (id > 0) {
+                    return id;
                 }
+            } catch (NumberFormatException e) {
+                // The input is not a valid integer.
             }
 
-            if (!found) {
-                printHorseNotFound(horseName);
-            } else if (!canceled && !(findHorse(horseName) instanceof PrivateHorse)) {
-                printError("Du försöker avboka en häst som inte är bokad!");
-            } else if (canceled) {
-                System.out.println("Avbokningen lyckades!");
+            printError("Ange ett heltals-id större än 0.");
+        }
+    }
+
+    public void cancelBooking() {
+        while (true) {
+            printHeader("Avboka lektion");
+            System.out.print("Ange bokningens id: ");
+            String input = scanner.nextLine().trim();
+
+            int bookingId;
+            try {
+                bookingId = Integer.parseInt(input);
+                if (bookingId <= 0) {
+                    printError("Boknings-id måste vara större än 0.");
+                    continue;
+                }
+            } catch (NumberFormatException e) {
+                printError("Ange ett giltigt heltals-id.");
+                continue;
+            }
+
+            try {
+                boolean cancelled = databaseService.cancelBooking(bookingId);
+
+                if (cancelled) {
+                    System.out.println("Avbokningen lyckades!");
+                } else {
+                    printError("Ingen aktiv bokning hittades med det id:t.");
+                }
+            } catch (SQLException e) {
+                printError("Bokningen kunde inte avbokas: " + e.getMessage());
             }
 
             if (askAbort()) return;
