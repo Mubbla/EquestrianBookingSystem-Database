@@ -6,19 +6,14 @@ public class Main {
 
     public static void main(String[] args) {
 
+        // Open database connection
         try (Connection connection = DatabaseConnection.getConnection()) {
             DatabaseService databaseService = new DatabaseService(connection);
-            ArrayList<Horse> horses = databaseService.getAllHorses();
-
-            for (Horse horse : horses) {
-                System.out.println(horse.getName());
-            }
+            ConsoleUI consoleUI = new ConsoleUI(databaseService);
+            consoleUI.start();
         } catch (SQLException e) {
-            System.out.println("Databasfelet: " + e.getMessage());
+            System.out.println("Databasanslutningen misslyckades: " + e.getMessage());
         }
 
-        ConsoleUI ui = new ConsoleUI();
-        ui.start();
     }
-
 }

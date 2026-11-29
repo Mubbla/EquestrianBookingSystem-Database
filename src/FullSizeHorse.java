@@ -24,6 +24,7 @@ public class FullSizeHorse extends Horse implements Bookable {
     public String getDetails() {
         return "=== " + getName() + " (Stor häst) ===\n" +
                 "Ålder: " + getAge() + "\n" +
+                "Ägare: " + getOwnerDetails() + "\n" +
                 "Tillgänglig för bokning: " + (isAvailable() ? "Ja" : "Nej") + "\n";
     }
 

@@ -33,6 +33,10 @@ public abstract class Horse {
         return isAvailable;
     }
 
+    public ArrayList<String> getOwnerNames() {
+        return ownerNames;
+    }
+
     // Setters
     public void setAge(int age) {
         this.age = age;
@@ -48,6 +52,11 @@ public abstract class Horse {
     }
     public void addOwnerName(String ownerName) {
         ownerNames.add(ownerName);
+    }
+    protected String getOwnerDetails() {
+        return ownerNames.isEmpty()
+                ? "RS Bettet"
+                : String.join(", ", ownerNames);
     }
 
     // Base methods intended to be overridden by all horse subclasses

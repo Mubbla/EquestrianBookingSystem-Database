@@ -1,15 +1,17 @@
 import java.util.ArrayList;
 import java.util.Scanner;
+import java.sql.SQLException;
 
 public class ConsoleUI {
 
     private ArrayList<Horse> horses;
     private BookingHandler bookingHandler;
+    private DatabaseService databaseService;
     private Scanner scanner;
 
-    public ConsoleUI() {
+    public ConsoleUI(DatabaseService databaseService) {
+        this.databaseService = databaseService;
         this.bookingHandler = new BookingHandler();
-        this.horses = bookingHandler.getHorses();
         this.scanner = new Scanner(System.in);
     }
 
@@ -17,7 +19,8 @@ public class ConsoleUI {
     // START
     // ============================================================
 
-    public void start() {
+    public void start() throws SQLException {
+        horses = databaseService.getAllHorses();
 
         while (true) {
             printMainMenu();
