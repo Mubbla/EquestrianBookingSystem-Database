@@ -3,7 +3,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-
+import java.util.LinkedHashMap;
+import java.sql.Statement;
 
 public class DatabaseService {
 
@@ -164,20 +165,37 @@ public class DatabaseService {
     // BOOKING FUNCTIONS
     // ============================================================
 
-    public void createBooking(int studentId, int horseId, int lessonId)
+    public int createBooking(int studentId, int horseId, int lessonId)
             throws SQLException {
         // Defines the parameterized SQL statement for inserting a booking.
         String sql = """
-            INSERT INTO Booking (student_id, horse_id, lesson_id)
-            VALUES (?, ?, ?)
+            
+                INSERT INTO Booking (student_id, horse_id, lesson_id)
+                SELECT ?, ?, lesson_id
+                FROM Lesson
+                WHERE lesson_id = ? AND starts_at > NOW()
             """;
 
         // Binds the method parameters to the placeholders(?) and executes the INSERT.
-        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+        try (PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             pstmt.setInt(1, studentId);
             pstmt.setInt(2, horseId);
             pstmt.setInt(3, lessonId);
-            pstmt.executeUpdate();
+
+            // No row inserted means the lesson is missing or has already started.
+            if (pstmt.executeUpdate() == 0) {
+                throw new IllegalStateException(
+                        "The lesson does not exist or has already started.");
+            }
+
+            // Reads the auto-generated booking_id of the row that was just inserted.
+            try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+                // Should not happen after a successful insert.
+                throw new SQLException("Booking was saved, but no booking_id was returned.");
+            }
         }
     }
 
@@ -194,6 +212,105 @@ public class DatabaseService {
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
             pstmt.setInt(1, bookingId);
             return pstmt.executeUpdate() == 1;
+        }
+    }
+    // Finds students by a partial name match and maps each student ID
+    // to a display label containing the student's name and email.
+    public LinkedHashMap<Integer, String> findStudentsByName(String name)
+            throws SQLException {
+
+        // Maps each student ID to a display label with the student's name and email.
+        LinkedHashMap<Integer, String> students = new LinkedHashMap<>();
+
+        String sql = """
+            SELECT s.person_id AS student_id,
+                   p.name,
+                   p.email
+            FROM Student s
+            JOIN Person p ON p.person_id = s.person_id
+            WHERE p.name LIKE ?
+            ORDER BY p.name, s.person_id
+            """;
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, "%" + name + "%");
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    int studentId = rs.getInt("student_id");
+                    String studentName = rs.getString("name");
+                    String email = rs.getString("email");
+
+                    String label = email == null
+                            ? studentName
+                            : studentName + " (" + email + ")";
+
+                    students.put(studentId, label);
+                }
+            }
+        }
+
+        return students;
+    }
+
+    public LinkedHashMap<Integer, String> findHorsesByName(String name)
+            throws SQLException {
+        LinkedHashMap<Integer, String> horses = new LinkedHashMap<>();
+
+        String sql = """
+            SELECT h.horse_id,
+                   h.name,
+                   CASE
+                       WHEN p.horse_id IS NOT NULL THEN 'Ponny'
+                       WHEN fh.horse_id IS NOT NULL THEN 'Stor häst'
+                       ELSE 'Okänd typ'
+                   END AS horse_type
+            FROM Horse h
+            LEFT JOIN Pony p ON h.horse_id = p.horse_id
+            LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
+            WHERE h.name LIKE ?
+            ORDER BY h.name, h.horse_id
+            """;
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, "%" + name + "%");
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    int horseId = rs.getInt("horse_id");
+                    String label = rs.getString("name")
+                            + " (" + rs.getString("horse_type") + ")";
+
+                    horses.put(horseId, label);
+                }
+            }
+        }
+
+        return horses;
+    }
+
+    // Finds the lesson ID for an exact start date and time.
+    public Integer findLessonIdByStartTime(String startTime) throws SQLException {
+
+        String sql = """
+            SELECT lesson_id
+            FROM Lesson
+            WHERE starts_at = STR_TO_DATE(?, '%Y-%m-%d %H:%i')
+            ORDER BY lesson_id
+            """;
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, startTime);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+
+                int lessonId = rs.getInt("lesson_id");
+
+                return lessonId;
+            }
         }
     }
 

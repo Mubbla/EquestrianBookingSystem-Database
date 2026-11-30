@@ -84,6 +84,8 @@ CREATE TABLE Lesson (
     
     PRIMARY KEY (lesson_id),
     
+    CONSTRAINT uq_lesson_starts_at UNIQUE (starts_at),
+    
     CONSTRAINT chk_lesson_times
         CHECK (ends_at > starts_at),
         
@@ -110,6 +112,7 @@ CREATE TABLE HorseOwnership (
 
 
 -- Stores bookings linking one student, one horse, and one lesson.
+-- Stores bookings linking one student, one horse, and one lesson.
 CREATE TABLE Booking (
     booking_id INT NOT NULL AUTO_INCREMENT,
     student_id INT NOT NULL,
@@ -118,7 +121,22 @@ CREATE TABLE Booking (
     booked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     status VARCHAR(20) NOT NULL DEFAULT 'BOOKED',
 
+    -- Flags active bookings (1 for BOOKED, NULL otherwise) for unique checks.
+    -- Uses TINYINT (1 byte) instead of INT (4 bytes) to save storage
+    -- and keep indexes compact, since it only stores 1 or NULL.
+    active_flag TINYINT GENERATED ALWAYS AS (
+        IF(status = 'BOOKED', 1, NULL)
+    ) STORED,
+
     PRIMARY KEY (booking_id),
+
+    -- Prevents duplicate active bookings per student or horse on a lesson.
+    -- Cancelled/completed rows are ignored because UNIQUE allows multiple NULLs.
+    CONSTRAINT uq_active_student_lesson
+        UNIQUE (student_id, lesson_id, active_flag),
+
+    CONSTRAINT uq_active_horse_lesson
+        UNIQUE (horse_id, lesson_id, active_flag),
 
     CONSTRAINT fk_booking_student
         FOREIGN KEY (student_id)
@@ -138,6 +156,7 @@ CREATE TABLE Booking (
     CONSTRAINT chk_booking_status
         CHECK (status IN ('BOOKED', 'CANCELLED', 'COMPLETED'))
 ) ENGINE=InnoDB;
+
 
 
 SHOW TABLES;
