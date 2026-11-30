@@ -1,6 +1,7 @@
 import java.util.ArrayList;
 import java.util.Scanner;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
 
 public class ConsoleUI {
 
@@ -44,7 +45,7 @@ public class ConsoleUI {
                     break;
 
                 case 5:
-                    bookHorse();
+                    bookLesson();
                     break;
 
                 case 6:
@@ -132,6 +133,24 @@ public class ConsoleUI {
             } catch (NumberFormatException e) {
                 printError("Längd måste vara ett decimaltal.");
             }
+        }
+    }
+
+    private int enterPositiveId(String prompt) {
+        while (true) {
+            System.out.print(prompt + " ");
+            String input = scanner.nextLine().trim();
+
+            try {
+                int id = Integer.parseInt(input);
+                if (id > 0) {
+                    return id;
+                }
+            } catch (NumberFormatException e) {
+                // The input is not a valid integer.
+            }
+
+            printError("Ange ett heltals-id större än 0.");
         }
     }
 
@@ -297,40 +316,79 @@ public class ConsoleUI {
             if (askAbort()) return;
         }
     }
-    public void bookHorse() {
+
+    // ============================================================
+    // BOOKINGS
+    // ============================================================
+    public void bookLesson() {
         while (true) {
             printHeader("Boka lektion");
 
-            int studentId = enterPositiveId("Ange elevens id:");
-            int horseId = enterPositiveId("Ange hästens id:");
-            int lessonId = enterPositiveId("Ange lektionens id:");
+            int studentId;
+            int horseId;
+            int lessonId;
 
             try {
-                databaseService.createBooking(studentId, horseId, lessonId);
-                System.out.println("Bokningen sparades!");
+                String studentName =
+                        enterAndValidateInput("Ange elevens namn:", "name");
+
+                LinkedHashMap<Integer, String> students =
+                        databaseService.findStudentsByName(studentName);
+
+                if (students.isEmpty()) {
+                    printError("Ingen elev hittades med namnet \"" + studentName + "\".");
+                    if (askAbort()) return;
+                    continue;
+                }
+
+                studentId = selectOptionId(students, "Välj elevens id:");
+
+                String horseName =
+                        enterAndValidateInput("Ange hästens namn:", "name");
+
+                LinkedHashMap<Integer, String> horses =
+                        databaseService.findHorsesByName(horseName);
+
+                if (horses.isEmpty()) {
+                    printError("Ingen häst hittades med namnet \"" + horseName + "\".");
+                    if (askAbort()) return;
+                    continue;
+                }
+
+                horseId = selectOptionId(horses, "Välj hästens id:");
+
+                System.out.print("Ange lektionens starttid (yyyy-MM-dd HH:mm): ");
+                String startTime = scanner.nextLine().trim();
+
+                Integer foundLessonId =
+                        databaseService.findLessonIdByStartTime(startTime);
+
+                if (foundLessonId == null) {
+                    printError("Ingen lektion hittades vid " + startTime + ".");
+                    if (askAbort()) return;
+                    continue;
+                }
+
+                lessonId = foundLessonId;
+
+            } catch (SQLException e) {
+                printError("Sökningen misslyckades: " + e.getMessage());
+                if (askAbort()) return;
+                continue;
+            }
+
+            try {
+                int bookingId = databaseService.createBooking(studentId, horseId, lessonId);
+                System.out.println("Bokningen sparades! Boknings-id: " + bookingId);
+            } catch (IllegalStateException e) {
+                printError("Lektionen har redan varit och kan inte bokas.");
+            } catch (java.sql.SQLIntegrityConstraintViolationException e) {
+                printError("Eleven eller hästen är redan bokad på den lektionen.");
             } catch (SQLException e) {
                 printError("Bokningen kunde inte sparas: " + e.getMessage());
             }
 
             if (askAbort()) return;
-        }
-    }
-
-    private int enterPositiveId(String prompt) {
-        while (true) {
-            System.out.print(prompt + " ");
-            String input = scanner.nextLine().trim();
-
-            try {
-                int id = Integer.parseInt(input);
-                if (id > 0) {
-                    return id;
-                }
-            } catch (NumberFormatException e) {
-                // The input is not a valid integer.
-            }
-
-            printError("Ange ett heltals-id större än 0.");
         }
     }
 
@@ -365,6 +423,53 @@ public class ConsoleUI {
             }
 
             if (askAbort()) return;
+        }
+    }
+
+    private int selectStudentId(LinkedHashMap<Integer, String> students) {
+        students.forEach((id, label) ->
+                System.out.println("[" + id + "] " + label));
+
+        if (students.size() == 1) {
+            return students.keySet().iterator().next();
+        }
+
+        while (true) {
+            System.out.print("Välj elevens id: ");
+            String input = scanner.nextLine().trim();
+
+            try {
+                int selectedId = Integer.parseInt(input);
+                if (students.containsKey(selectedId)) {
+                    return selectedId;
+                }
+            } catch (NumberFormatException e) {
+                // The input is not a valid student ID.
+            }
+
+            printError("Välj ett id från listan.");
+        }
+    }
+
+    // Behöver jag denna till något
+    private int selectOptionId(LinkedHashMap<Integer, String> options, String prompt) {
+        if (options.size() == 1) {
+            int id = options.keySet().iterator().next();
+            System.out.println("Valt: " + options.get(id));
+            return id;
+        }
+
+        options.forEach((id, label) ->
+                System.out.println("[" + id + "] " + label));
+
+        while (true) {
+            int selectedId = enterPositiveId(prompt);
+
+            if (options.containsKey(selectedId)) {
+                return selectedId;
+            }
+
+            printError("Välj ett id från listan.");
         }
     }
 
