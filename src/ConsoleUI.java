@@ -141,11 +141,15 @@ public class ConsoleUI {
             System.out.print(prompt + " (0 för att avbryta): ");
             String input = scanner.nextLine().trim();
 
+            if (input.isEmpty()) {
+                continue; // Ignore empty input
+            }
+
             if (input.equals("0")) {
                 return null; // Signalera avbrott
             }
 
-            if (input.matches("[A-Za-zÅÄÖåäö ]+") && !input.isEmpty()) {
+            if (input.matches("[A-Za-zÅÄÖåäö ]+")) {
                 return input;
             }
 
@@ -154,7 +158,7 @@ public class ConsoleUI {
     }
 
 
-    private int enterPositiveId(String prompt) {
+    /*private int enterPositiveId(String prompt) {
         while (true) {
             System.out.print(prompt + " ");
             String input = scanner.nextLine().trim();
@@ -170,7 +174,7 @@ public class ConsoleUI {
 
             printError("Ange ett heltals-id större än 0.");
         }
-    }
+    }*/
 
     // ============================================================
     // PRINTING
@@ -339,13 +343,12 @@ public class ConsoleUI {
     // BOOKINGS
     // ============================================================
     public void bookLesson() {
-        while (true) {
-            printHeader("Boka lektion");
+        printHeader("Boka lektion"); // Visas en gång när man går in i bokningsläget
 
-            //int studentId;
+        while (true) {
+            Integer studentId;
             Integer horseId;
             Integer lessonId;
-            Integer studentId;
 
             try {
                 studentId = promptStudentId();
@@ -355,28 +358,26 @@ public class ConsoleUI {
                 if (horseId == null) return;   // Cancel booking if user enters 0
 
                 lessonId = promptLessonId();
-                if (lessonId == null) return; // Cancel booking if user enters 0
+                if (lessonId == null) return;  // Cancel booking if user enters 0
 
             } catch (SQLException e) {
                 printError("Sökningen misslyckades: " + e.getMessage());
-                if (askAbort()) return;
-                continue;
+                return;
             }
 
             try {
                 int bookingId = databaseService.createBooking(studentId, horseId, lessonId);
                 System.out.println("Bokningen sparades! Boknings-id: " + bookingId);
             } catch (IllegalStateException e) {
-                printError("Lektionen har redan varit och kan inte bokas.");
+                printError(e.getMessage());
             } catch (java.sql.SQLIntegrityConstraintViolationException e) {
                 printError("Eleven eller hästen är redan bokad på den lektionen.");
             } catch (SQLException e) {
                 printError("Bokningen kunde inte sparas: " + e.getMessage());
             }
-
-            if (askAbort()) return;
         }
     }
+
 
     public void cancelBooking() {
         while (true) {

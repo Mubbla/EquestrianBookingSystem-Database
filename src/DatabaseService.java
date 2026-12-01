@@ -170,23 +170,37 @@ public class DatabaseService {
             throws SQLException {
         // Defines the parameterized SQL statement for inserting a booking.
         String sql = """
-            
                 INSERT INTO Booking (student_id, horse_id, lesson_id)
-                SELECT ?, ?, lesson_id
-                FROM Lesson
-                WHERE lesson_id = ? AND starts_at > NOW()
-            """;
+                SELECT s.person_id, h.horse_id, l.lesson_id
+                FROM Student s
+                JOIN Horse h ON h.horse_id = ?
+                JOIN Lesson l ON l.lesson_id = ?
+                LEFT JOIN FullSizeHorse fsh ON fsh.horse_id = h.horse_id
+                LEFT JOIN Pony p ON p.horse_id = h.horse_id
+                WHERE s.person_id = ?
+                  AND l.starts_at > NOW()
+                  AND h.bookable = TRUE
+                  AND (fsh.minimum_rider_age IS NULL OR s.rider_age >= fsh.minimum_rider_age)
+                  AND (p.minimum_rider_length IS NULL OR s.rider_length >= p.minimum_rider_length)
+                  AND (
+                      SELECT COUNT(*)
+                      FROM Booking b
+                      WHERE b.lesson_id = l.lesson_id
+                        AND b.status = 'BOOKED'
+                  ) < l.capacity
+                """;
 
         // Binds the method parameters to the placeholders(?) and executes the INSERT.
         try (PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            pstmt.setInt(1, studentId);
-            pstmt.setInt(2, horseId);
-            pstmt.setInt(3, lessonId);
+            pstmt.setInt(1, horseId);
+            pstmt.setInt(2, lessonId);
+            pstmt.setInt(3, studentId);
 
-            // No row inserted means the lesson is missing or has already started.
+            // No row inserted
             if (pstmt.executeUpdate() == 0) {
                 throw new IllegalStateException(
-                        "The lesson does not exist or has already started.");
+                        "Bokningen nekades: kontrollera att lektionen inte är fullbokad/passerad, "
+                                + "att hästen är bokningsbar och att eleven uppfyller hästens krav.");
             }
 
             // Reads the auto-generated booking_id of the row that was just inserted.
@@ -195,7 +209,7 @@ public class DatabaseService {
                     return keys.getInt(1);
                 }
                 // Should not happen after a successful insert.
-                throw new SQLException("Booking was saved, but no booking_id was returned.");
+                throw new SQLException("Bokningen sparades, men inget boknings-id returnerades.");
             }
         }
     }
