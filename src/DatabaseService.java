@@ -1,3 +1,4 @@
+// DatabaseService.java
 import java.util.ArrayList;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -313,5 +314,47 @@ public class DatabaseService {
             }
         }
     }
+
+    public LinkedHashMap<Integer, String> findUpcomingLessons(int limit, int offset) throws SQLException {
+        String sql = """
+                SELECT
+                    l.lesson_id,
+                    DATE_FORMAT(l.starts_at, '%Y-%m-%d %H:%i') AS start_str,
+                    DATE_FORMAT(l.ends_at, '%H:%i') AS end_str,
+                    (l.capacity - COUNT(b.booking_id)) AS spots_left,
+                    l.capacity
+                FROM Lesson l
+                LEFT JOIN Booking b
+                    ON l.lesson_id = b.lesson_id
+                    AND b.status = 'BOOKED'
+                WHERE l.starts_at > NOW()
+                GROUP BY l.lesson_id, l.starts_at, l.ends_at, l.capacity
+                ORDER BY l.starts_at ASC
+                LIMIT ? OFFSET ?
+                """;
+
+        LinkedHashMap<Integer, String> lessons = new LinkedHashMap<>();
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, limit);
+            pstmt.setInt(2, offset);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    int id = rs.getInt("lesson_id");
+                    String label = String.format("%s - %s (%d/%d platser lediga)",
+                            rs.getString("start_str"),
+                            rs.getString("end_str"),
+                            rs.getInt("spots_left"),
+                            rs.getInt("capacity"));
+                    lessons.put(id, label);
+                }
+            }
+        }
+
+        return lessons;
+    }
+
+
 
 } // Class

@@ -28,8 +28,11 @@ The database will store:
 - Bookings that connect one Student, one Lesson, and one Horse.
 
 A Horse is either a FullSizeHorse or a Pony. Horse type is
-separate from ownership. Each Horse has one Owner, and an Owner
-can own several Horses.
+separate from ownership. A privately owned horse can have one
+or more Owners (tracked via `HorseOwnership`), and an Owner
+can own several Horses. Riding-school horses have no personal
+owner rows.
+
 
 ## Examples of What Users Should Be Able to Do
 
@@ -65,8 +68,13 @@ several tables easier to read and review.
 - A booking links one student, one horse, and one lesson.
 - A cancelled booking remains in the database and gets the status `CANCELLED`.
 - Booking status can be `BOOKED`, `CANCELLED`, or `COMPLETED`.
-- A student cannot have two active bookings for the same lesson.
+- A student or horse cannot have two active (`BOOKED`) bookings for the same
+  lesson. This is enforced using a generated `active_flag` column combined
+  with unique constraints, while still allowing cancelled historical rows.
+- `booked_at` records when the booking was created, and `updated_at`
+  automatically records when a row is modified (such as when cancelled).
 - A student, horse, or lesson cannot be deleted while bookings refer to it.
+
 
 ## Development Setup
 
@@ -93,5 +101,6 @@ enabling the scheduler and handling time zones consistently.
 
 ## Next Step
 
-Extend the database service to retrieve all horses, including 
-privately owned horses, and display them in the application.
+Enforce rider eligibility requirements (minimum rider age for full-size
+horses and minimum rider length for ponies) and lesson capacity checks
+during booking, and display active bookings when cancelling.

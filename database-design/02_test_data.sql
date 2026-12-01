@@ -2,37 +2,73 @@ USE EquestrianBookingSystem;
 
 -- People 3 is both a student and an owner.
 INSERT INTO Person (person_id, name, email, phone) VALUES
-(1, 'Alva Lind',   'alva@example.test',   '070-1111111'),
-(2, 'Erik Berg',   'erik@example.test',   '070-2222222'),
-(3, 'Sara Holm',   'sara@example.test',   '070-3333333'),
-(4, 'Noah Ek',     'noah@example.test',   '070-4444444'),
-(5, 'Ingrid Dahl', 'ingrid@example.test', '070-5555555');
+(1,  'Alva Lind',     'alva@example.test',         '070-1111111'),
+(2,  'Erik Berg',     'erik@example.test',         '070-2222222'),
+(3,  'Sara Holm',     'sara@example.test',         '070-3333333'),
+(4,  'Noah Ek',       'noah@example.test',         '070-4444444'),
+(5,  'Ingrid Dahl',   'ingrid@example.test',       '070-5555555'),
+(6,  'Alva Lind',     'alva.lind2@example.test',   '070-6666661'), -- Identiskt namn med id 1
+(7,  'Alva Nyström',  'alva.nystrom@example.test', '070-6666662'), -- Samma förnamn som id 1 & 6
+(8,  'Erik Berg',     'erik.berg2@example.test',   '070-6666663'), -- Identiskt namn med id 2
+(9,  'Erik Svensson', 'erik.svensson@example.test','070-6666664'), -- Samma förnamn som id 2 & 8
+(10, 'Sara Lindqvist','sara.l@example.test',       '070-6666665'), -- Samma förnamn som id 3
+(11, 'Maja Nilsson',  'maja.n@example.test',       '070-6666666'),
+(12, 'Maja Karlsson', 'maja.k@example.test',       '070-6666667'), -- Samma förnamn som id 11
+(13, 'Leo Björk',     'leo.bjork@example.test',    '070-6666668'),
+(14, 'Ella Forsberg', 'ella.f@example.test',       '070-6666669'),
+(15, 'Oscar Lund',    'oscar.lund@example.test',   '070-6666670'), -- Endast hästägare (ej elev)
+(16, 'Freja Åström',  'freja.a@example.test',      '070-6666671'); -- Både elev och hästägare
+
 
 INSERT INTO Owner (person_id, contact_details_shareable) VALUES
-(3, FALSE),
-(5, TRUE);
+(3,  FALSE),
+(5,  TRUE),
+(15, TRUE),
+(16, FALSE);
+
 
 INSERT INTO Student (person_id, rider_length, rider_age) VALUES
-(1, 1.68, 18),
-(2, 1.52, 14),
-(3, 1.60, 16),
-(4, 1.40, 10);
+(1,  1.68, 18), -- Vuxen/lång (klarar alla krav)
+(2,  1.52, 14),
+(3,  1.60, 16),
+(4,  1.40, 10), -- Ung (under 12 år -> kan ej rida Luna som kräver 12 år)
+(6,  1.65, 22), -- Alva Lind #2
+(7,  1.58, 15), -- Alva Nyström
+(8,  1.82, 34), -- Erik Berg #2
+(9,  1.45, 11), -- Erik Svensson (11 år)
+(10, 1.71, 27), -- Sara Lindqvist
+(11, 1.28,  8), -- Maja Nilsson (kort: 1.28m -> under Blixts krav på 1.30m!)
+(12, 1.62, 19), -- Maja Karlsson
+(13, 1.75, 16), -- Leo Björk
+(14, 1.35,  9), -- Ella Forsberg
+(16, 1.69, 29); -- Freja Åström (även ägare)
 
--- Horses 1 and 2 are school horses.
--- Horses 3 and 4 are privately owned and not directly bookable.
+
 INSERT INTO Horse (horse_id, name, age, bookable) VALUES
-(1, 'Luna',   12, TRUE),
-(2, 'Blixt',   9, TRUE),
-(3, 'Freja',  14, FALSE),
-(4, 'Max',    11, FALSE);
+(1,  'Luna',    12, TRUE),
+(2,  'Blixt',    9, TRUE),
+(3,  'Freja',   14, FALSE),
+(4,  'Max',     11, FALSE),
+(5,  'Storm',    8, TRUE),   -- Stor ridskolehäst
+(6,  'Bella',   15, TRUE),   -- Stor ridskolehäst (snäll, lägre åldersgräns)
+(7,  'Prinsen',  7, TRUE),   -- Ridskoleponny
+(8,  'Tindra',  13, TRUE),   -- Liten ridskoleponny (lägre längdkrav)
+(9,  'Apollo',  10, FALSE),  -- Privathäst (ägs av Oscar Lund, id 15)
+(10, 'Stella',   6, FALSE);  -- Privathäst (delägs av Freja Åström, id 16 och Sara Holm, id 3)
 
 INSERT INTO FullSizeHorse (horse_id, minimum_rider_age) VALUES
-(1, 12),
-(3, 16);
+(1,  12), -- Luna
+(3,  16), -- Freja (privat)
+(5,  15), -- Storm (lite yngre/piggare -> kräver 15 år)
+(6,  10), -- Bella (trygg -> kräver 10 år)
+(9,  18); -- Apollo (privat)
 
 INSERT INTO Pony (horse_id, minimum_rider_length) VALUES
-(2, 1.30),
-(4, 1.40);
+(2,  1.30), -- Blixt
+(4,  1.40), -- Max (privat)
+(7,  1.35), -- Prinsen
+(8,  1.20), -- Tindra (passar även korta elever som Maja 1.28m!)
+(10, 1.32); -- Stella (privat)
 
 INSERT INTO Lesson (lesson_id, starts_at, ends_at, capacity) VALUES
 
@@ -68,12 +104,14 @@ INSERT INTO Lesson (lesson_id, starts_at, ends_at, capacity) VALUES
 (29, '2027-01-28 17:30', '2027-01-28 18:30', 8),
 (30, '2027-01-30 10:00', '2027-01-30 11:00', 4);
 
--- Freja has two owners. Max has one.
 -- The school horses have no personal owner rows.
 INSERT INTO HorseOwnership (horse_id, owner_id) VALUES
-(3, 3),
-(3, 5),
-(4, 5);
+(3,  3),  -- Freja ägs av Sara Holm
+(3,  5),  -- Freja delägs av Ingrid Dahl
+(4,  5),  -- Max ägs av Ingrid Dahl
+(9,  15), -- Apollo ägs av Oscar Lund
+(10, 16), -- Stella ägs av Freja Åström
+(10, 3);  -- Stella delägs av Sara Holm
 
 INSERT INTO Booking (student_id, horse_id, lesson_id, booked_at, status) VALUES
 (1, 1, 1, '2026-11-30 12:00', 'COMPLETED'),
