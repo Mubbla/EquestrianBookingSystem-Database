@@ -380,36 +380,54 @@ public class ConsoleUI {
 
 
     public void cancelBooking() {
-        while (true) {
-            printHeader("Avboka lektion");
-            System.out.print("Ange bokningens id: ");
-            String input = scanner.nextLine().trim();
+        printHeader("Avboka lektion");
 
-            int bookingId;
+        while (true) {
             try {
-                bookingId = Integer.parseInt(input);
-                if (bookingId <= 0) {
-                    printError("Boknings-id måste vara större än 0.");
+                // Fetch all upcoming active bookings from the database.
+                LinkedHashMap<Integer, String> activeBookings = databaseService.findActiveBookings();
+
+                if (activeBookings.isEmpty()) {
+                    printError("Det finns inga aktiva bokningar att avboka.");
+                    return;
+                }
+
+                System.out.println("\nAktiva bokningar:");
+                // Display active bookings so the user does not have to remember booking IDs.
+                activeBookings.forEach((id, label) ->
+                        System.out.println("[" + id + "] " + label));
+
+                System.out.println("Välj bokningens id (0 för att avbryta):");
+                String input = scanner.nextLine().trim();
+
+                if (input.isEmpty()) continue; // Ignore accidental empty Enter presses
+                if (input.equals("0")) return; // Return to main menu if user enters 0
+
+                int bookingId;
+                try {
+                    bookingId = Integer.parseInt(input);
+                } catch (NumberFormatException e) {
+                    printError("Välj ett giltigt boknings-id från listan.");
                     continue;
                 }
-            } catch (NumberFormatException e) {
-                printError("Ange ett giltigt heltals-id.");
-                continue;
-            }
 
-            try {
-                boolean cancelled = databaseService.cancelBooking(bookingId);
+                // Ensure the chosen ID belongs to the displayed list of active bookings.
+                if (!activeBookings.containsKey(bookingId)) {
+                    printError("Välj ett boknings-id från listan.");
+                    continue;
+                }
 
-                if (cancelled) {
-                    System.out.println("Avbokningen lyckades!");
+                // Mark the booking as CANCELLED in the database.
+                if (databaseService.cancelBooking(bookingId)) {
+                    System.out.println("Avbokningen lyckades: " + activeBookings.get(bookingId));
                 } else {
                     printError("Ingen aktiv bokning hittades med det id:t.");
                 }
+
             } catch (SQLException e) {
                 printError("Bokningen kunde inte avbokas: " + e.getMessage());
+                return;
             }
-
-            if (askAbort()) return;
         }
     }
 
