@@ -99,8 +99,9 @@ MySQL Event Scheduler to periodically mark bookings as
 `COMPLETED` when their lesson has ended. This would require
 enabling the scheduler and handling time zones consistently.
 
-## Next Step
 
-Enforce rider eligibility requirements (minimum rider age for full-size
-horses and minimum rider length for ponies) and lesson capacity checks
-during booking, and display active bookings when cancelling.
+## Current Status
+
+All core database tables, seed data, business validation rules,
+booking/cancellation flows, and manual test cases are implemented
+and verified.

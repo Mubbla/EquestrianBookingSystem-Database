@@ -213,6 +213,39 @@ public class DatabaseService {
             }
         }
     }
+    public LinkedHashMap<Integer, String> findActiveBookings() throws SQLException {
+        String sql = """
+                SELECT
+                    b.booking_id,
+                    p.name AS student_name,
+                    h.name AS horse_name,
+                    DATE_FORMAT(l.starts_at, '%Y-%m-%d %H:%i') AS start_str
+                FROM Booking b
+                JOIN Person p ON b.student_id = p.person_id
+                JOIN Horse h ON b.horse_id = h.horse_id
+                JOIN Lesson l ON b.lesson_id = l.lesson_id
+                WHERE b.status = 'BOOKED'
+                  AND l.starts_at > NOW()
+                ORDER BY l.starts_at ASC, b.booking_id ASC
+                """;
+
+        LinkedHashMap<Integer, String> bookings = new LinkedHashMap<>();
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+
+            while (rs.next()) {
+                int id = rs.getInt("booking_id");
+                String label = String.format("%s | Elev: %s | Häst: %s",
+                        rs.getString("start_str"),
+                        rs.getString("student_name"),
+                        rs.getString("horse_name"));
+                bookings.put(id, label);
+            }
+        }
+
+        return bookings;
+    }
 
     public boolean cancelBooking(int bookingId) throws SQLException {
 
