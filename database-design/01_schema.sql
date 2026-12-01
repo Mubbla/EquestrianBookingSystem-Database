@@ -1,3 +1,6 @@
+DROP DATABASE IF EXISTS EquestrianBookingSystem; 
+CREATE DATABASE EquestrianBookingSystem; 
+
 USE EquestrianBookingSystem;
 
 
@@ -119,6 +122,7 @@ CREATE TABLE Booking (
     horse_id INT NOT NULL,
     lesson_id INT NOT NULL,
     booked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NULL DEFAULT NULL ON UPDATE CURRENT_TIMESTAMP,
     status VARCHAR(20) NOT NULL DEFAULT 'BOOKED',
 
     -- Flags active bookings (1 for BOOKED, NULL otherwise) for unique checks.
