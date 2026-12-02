@@ -432,6 +432,74 @@ public class DatabaseService {
         return lessons;
     }
 
+    // ============================================================
+    // STUDENT FUNCTIONS
+    // ============================================================
+    // Creates a new person and links them as a student inside a single database transaction.
+    public int addStudent(String name, String email, String phone, Double riderLength, Integer riderAge) throws SQLException {
+        String insertPersonSql = "INSERT INTO Person (name, email, phone) VALUES (?, ?, ?)";
+        String insertStudentSql = "INSERT INTO Student (person_id, rider_length, rider_age) VALUES (?, ?, ?)";
 
+        boolean originalAutoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
 
+        try {
+            int personId;
+
+            // Step 1: Insert into Person and retrieve the generated person_id.
+            try (PreparedStatement personStmt = conn.prepareStatement(insertPersonSql, Statement.RETURN_GENERATED_KEYS)) {
+                personStmt.setString(1, name);
+
+                if (email != null && !email.isBlank()) {
+                    personStmt.setString(2, email);
+                } else {
+                    personStmt.setNull(2, java.sql.Types.VARCHAR);
+                }
+
+                if (phone != null && !phone.isBlank()) {
+                    personStmt.setString(3, phone);
+                } else {
+                    personStmt.setNull(3, java.sql.Types.VARCHAR);
+                }
+
+                personStmt.executeUpdate();
+
+                try (ResultSet keys = personStmt.getGeneratedKeys()) {
+                    if (keys.next()) {
+                        personId = keys.getInt(1);
+                    } else {
+                        throw new SQLException("Kunde inte hämta genererat person-id.");
+                    }
+                }
+            }
+
+            // Step 2: Insert into Student using the new person_id.
+            try (PreparedStatement studentStmt = conn.prepareStatement(insertStudentSql)) {
+                studentStmt.setInt(1, personId);
+
+                if (riderLength != null) {
+                    studentStmt.setDouble(2, riderLength);
+                } else {
+                    studentStmt.setNull(2, java.sql.Types.DECIMAL);
+                }
+
+                if (riderAge != null) {
+                    studentStmt.setInt(3, riderAge);
+                } else {
+                    studentStmt.setNull(3, java.sql.Types.INTEGER);
+                }
+
+                studentStmt.executeUpdate();
+            }
+
+            conn.commit();
+            return personId;
+
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(originalAutoCommit);
+        }
+    }
 } // Class

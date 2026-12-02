@@ -53,6 +53,10 @@ public class ConsoleUI {
                     cancelBooking();
                     break;
 
+                case 7:
+                    addStudentFromUserInput();
+                    break;
+
                 case 0:
                     System.out.println("Programmet avslutas.");
                     return;
@@ -76,7 +80,7 @@ public class ConsoleUI {
             if (type.equals("menu")) {
                 try {
                     int value = Integer.parseInt(input);
-                    if (value < 0 || value > 6) {
+                    if (value < 0 || value > 7) {
                         printError("Försök med en siffra från menyn!");
                         continue;
                     }
@@ -157,37 +161,70 @@ public class ConsoleUI {
         }
     }
 
+    // Reads optional text input; returns null if left blank.
+    private String enterOptionalText(String prompt) {
+        System.out.print(prompt + " ");
+        String input = scanner.nextLine().trim();
+        return input.isEmpty() ? null : input;
+    }
 
-    /*private int enterPositiveId(String prompt) {
+    // Reads optional rider length in meters; returns null if left blank.
+    private Double enterOptionalLength(String prompt) {
+        while (true) {
+            System.out.print(prompt + " ");
+            String input = scanner.nextLine().trim().replace(',', '.');
+
+            if (input.isEmpty()) {
+                return null;
+            }
+
+            try {
+                double value = Double.parseDouble(input);
+                if (value > 0 && value < 3.0) {
+                    return value;
+                }
+                printError("Orimlig längd. Ange i meter (t.ex. 1.65).");
+            } catch (NumberFormatException e) {
+                printError("Längd måste vara ett decimaltal.");
+            }
+        }
+    }
+
+    // Reads optional rider age; returns null if left blank.
+    private Integer enterOptionalAge(String prompt) {
         while (true) {
             System.out.print(prompt + " ");
             String input = scanner.nextLine().trim();
 
-            try {
-                int id = Integer.parseInt(input);
-                if (id > 0) {
-                    return id;
-                }
-            } catch (NumberFormatException e) {
-                // The input is not a valid integer.
+            if (input.isEmpty()) {
+                return null;
             }
 
-            printError("Ange ett heltals-id större än 0.");
+            try {
+                int age = Integer.parseInt(input);
+                if (age >= 0 && age <= 120) {
+                    return age;
+                }
+                printError("Ålder måste vara mellan 0 och 120.");
+            } catch (NumberFormatException e) {
+                printError("Ålder måste vara ett giltigt heltal.");
+            }
         }
-    }*/
+    }
 
     // ============================================================
     // PRINTING
     // ============================================================
 
     private void printMainMenu() {
-        System.out.println("\n=== ADMINISTRERA HÄSTAR ===");
+        System.out.println("\n=== RK BETTETS BOKNINGSSYSTEM ===");
         System.out.println("[1] Lista alla");
         System.out.println("[2] Lista alla bokningskrav");
         System.out.println("[3] Lägg till");
         System.out.println("[4] Ta bort");
         System.out.println("[5] Boka");
         System.out.println("[6] Avboka");
+        System.out.println("[7] Lägg till elev");
         System.out.println("[0] Avsluta programmet");
     }
 
@@ -338,6 +375,34 @@ public class ConsoleUI {
             if (askAbort()) return;
         }
     }
+
+    // ============================================================
+    // STUDENT MANAGEMENT
+    // ============================================================
+
+    public void addStudentFromUserInput() {
+        printHeader("Lägg till elev");
+
+        while (true) {
+            String name = enterNameOrCancel("Ange elevens namn");
+            if (name == null) return; // Return to main menu if user enters 0
+
+            String email = enterOptionalText("Ange e-post (valfritt, Enter för att hoppa över):");
+            String phone = enterOptionalText("Ange telefonnummer (valfritt, Enter för att hoppa över):");
+            Double riderLength = enterOptionalLength("Ange ryttarens längd i meter, t.ex. 1.65 (Enter för att hoppa över):");
+            Integer riderAge = enterOptionalAge("Ange ryttarens ålder (Enter för att hoppa över):");
+
+            try {
+                int studentId = databaseService.addStudent(name, email, phone, riderLength, riderAge);
+                System.out.println("Eleven sparades! Elev-id: " + studentId);
+            } catch (java.sql.SQLIntegrityConstraintViolationException e) {
+                printError("E-postadressen används redan av en annan person.");
+            } catch (SQLException e) {
+                printError("Eleven kunde inte sparas: " + e.getMessage());
+            }
+        }
+    }
+
 
     // ============================================================
     // BOOKINGS
