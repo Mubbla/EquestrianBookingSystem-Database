@@ -57,6 +57,14 @@ public class ConsoleUI {
                     addStudentFromUserInput();
                     break;
 
+                case 8:
+                    updateStudentFromUserInput();
+                    break;
+
+                case 9:
+                    deleteStudentFromUserInput();
+                    break;
+
                 case 0:
                     System.out.println("Programmet avslutas.");
                     return;
@@ -80,7 +88,7 @@ public class ConsoleUI {
             if (type.equals("menu")) {
                 try {
                     int value = Integer.parseInt(input);
-                    if (value < 0 || value > 7) {
+                    if (value < 0 || value > 9) {
                         printError("Försök med en siffra från menyn!");
                         continue;
                     }
@@ -211,6 +219,81 @@ public class ConsoleUI {
             }
         }
     }
+    // Keeps current name if input is blank; otherwise validates the new name.
+    private String enterUpdatedName(String label, String currentValue) {
+        while (true) {
+            System.out.print(label + " [" + currentValue + "]: ");
+            String input = scanner.nextLine().trim();
+
+            if (input.isEmpty()) {
+                return currentValue;
+            }
+            if (input.matches("[A-Za-zÅÄÖåäö ]+")) {
+                return input;
+            }
+            printError("Skriv in ett giltigt namn (endast bokstäver och mellanslag).");
+        }
+    }
+
+    // Keeps current optional text if input is blank; returns null if "-" is entered to clear it.
+    private String enterUpdatedText(String label, String currentValue) {
+        String display = (currentValue == null || currentValue.isEmpty()) ? "saknas" : currentValue;
+        System.out.print(label + " [" + display + "] (skriv '-' för att rensa): ");
+        String input = scanner.nextLine().trim();
+
+        if (input.isEmpty()) {
+            return (currentValue == null || currentValue.isEmpty()) ? null : currentValue;
+        }
+        if (input.equals("-")) {
+            return null;
+        }
+        return input;
+    }
+
+    // Keeps current rider length if input is blank; otherwise validates the new decimal value.
+    private Double enterUpdatedLength(String label, String currentValue) {
+        String display = currentValue.isEmpty() ? "saknas" : currentValue + " m";
+        while (true) {
+            System.out.print(label + " [" + display + "]: ");
+            String input = scanner.nextLine().trim().replace(',', '.');
+
+            if (input.isEmpty()) {
+                return currentValue.isEmpty() ? null : Double.parseDouble(currentValue);
+            }
+            try {
+                double value = Double.parseDouble(input);
+                if (value > 0 && value < 3.0) {
+                    return value;
+                }
+                printError("Orimlig längd. Ange i meter (t.ex. 1.65).");
+            } catch (NumberFormatException e) {
+                printError("Längd måste vara ett decimaltal.");
+            }
+        }
+    }
+
+    // Keeps current rider age if input is blank; otherwise validates the new integer value.
+    private Integer enterUpdatedAge(String label, String currentValue) {
+        String display = currentValue.isEmpty() ? "saknas" : currentValue + " år";
+        while (true) {
+            System.out.print(label + " [" + display + "]: ");
+            String input = scanner.nextLine().trim();
+
+            if (input.isEmpty()) {
+                return currentValue.isEmpty() ? null : Integer.parseInt(currentValue);
+            }
+            try {
+                int age = Integer.parseInt(input);
+                if (age >= 0 && age <= 120) {
+                    return age;
+                }
+                printError("Ålder måste vara mellan 0 och 120.");
+            } catch (NumberFormatException e) {
+                printError("Ålder måste vara ett giltigt heltal.");
+            }
+        }
+    }
+
 
     // ============================================================
     // PRINTING
@@ -225,6 +308,8 @@ public class ConsoleUI {
         System.out.println("[5] Boka");
         System.out.println("[6] Avboka");
         System.out.println("[7] Lägg till elev");
+        System.out.println("[8] Uppdatera elev");
+        System.out.println("[9] Ta bort elev");
         System.out.println("[0] Avsluta programmet");
     }
 
@@ -261,10 +346,6 @@ public class ConsoleUI {
 
     private void printWrongHorseType(Horse horse) {
         printError(horse.getName() + " är en " + horse.getType() + ". Gör om ditt val!");
-    }
-
-    private void printHorseAlreadyBooked(Horse horse) {
-        printError(horse.getName() + " är redan bokad!");
     }
 
     private void printBookingFailed(Horse horse) {
@@ -402,6 +483,81 @@ public class ConsoleUI {
             }
         }
     }
+
+    public void updateStudentFromUserInput() {
+        printHeader("Uppdatera elev");
+
+        while (true) {
+            try {
+                Integer studentId = promptStudentId();
+                if (studentId == null) return; // Return to main menu if user enters 0
+
+                String[] current = databaseService.getStudentDetails(studentId);
+                if (current == null) {
+                    printError("Kunde inte hämta elevens uppgifter.");
+                    continue;
+                }
+
+                // current[0]=name, [1]=email, [2]=phone, [3]=rider_length, [4]=rider_age
+                System.out.println("\nTryck Enter för att behålla nuvarande värde:");
+
+                String name = enterUpdatedName("Namn", current[0]);
+                String email = enterUpdatedText("E-post", current[1]);
+                String phone = enterUpdatedText("Telefon", current[2]);
+                Double riderLength = enterUpdatedLength("Ryttarens längd i meter", current[3]);
+                Integer riderAge = enterUpdatedAge("Ryttarens ålder", current[4]);
+
+                if (databaseService.updateStudent(studentId, name, email, phone, riderLength, riderAge)) {
+                    System.out.println("Elevens uppgifter har uppdaterats!");
+                } else {
+                    printError("Ingen ändring kunde sparas.");
+                }
+
+            } catch (java.sql.SQLIntegrityConstraintViolationException e) {
+                printError("E-postadressen används redan av en annan person.");
+            } catch (SQLException e) {
+                printError("Kunde inte uppdatera eleven: " + e.getMessage());
+                return;
+            }
+        }
+    }
+
+    public void deleteStudentFromUserInput() {
+        printHeader("Ta bort elev");
+
+        while (true) {
+            try {
+                Integer studentId = promptStudentId();
+                if (studentId == null) return; // Return to main menu if user enters 0
+
+                String[] current = databaseService.getStudentDetails(studentId);
+                if (current == null) {
+                    printError("Kunde inte hämta elevens uppgifter.");
+                    continue;
+                }
+
+                System.out.print("Tryck Enter för att ta bort " + current[0] + " (0 för att avbryta): ");
+                String confirm = scanner.nextLine().trim();
+                if (confirm.equals("0")) {
+                    System.out.println("Borttagning avbruten.");
+                    continue;
+                }
+
+                if (databaseService.deleteStudent(studentId)) {
+                    System.out.println("Eleven " + current[0] + " har tagits bort!");
+                } else {
+                    printError("Kunde inte ta bort eleven.");
+                }
+
+            } catch (java.sql.SQLIntegrityConstraintViolationException e) {
+                printError("Eleven kan inte tas bort eftersom det finns bokningar kopplade till eleven.");
+            } catch (SQLException e) {
+                printError("Ett databasfel uppstod: " + e.getMessage());
+                return;
+            }
+        }
+    }
+
 
 
     // ============================================================
