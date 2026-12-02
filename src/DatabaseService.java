@@ -447,6 +447,7 @@ public class DatabaseService {
         return students;
     }
 
+    // Horse methods
     public LinkedHashMap<Integer, String> findHorsesByName(String name)
             throws SQLException {
         LinkedHashMap<Integer, String> horses = new LinkedHashMap<>();
@@ -483,6 +484,169 @@ public class DatabaseService {
         return horses;
     }
 
+    public LinkedHashMap<Integer, String> findHorsesPaginated(int limit, int offset) throws SQLException {
+        String sql = """
+                SELECT
+                    h.horse_id,
+                    h.name,
+                    h.age,
+                    CASE
+                        WHEN p.horse_id IS NOT NULL THEN CONCAT('Ponny, min. längd: ', p.minimum_rider_length, ' m')
+                        WHEN fh.horse_id IS NOT NULL THEN CONCAT('Stor häst, min. ålder: ', fh.minimum_rider_age, ' år')
+                        ELSE 'Okänd typ'
+                    END AS details,
+                    CASE WHEN h.bookable THEN 'Bokningsbar' ELSE 'Ej bokningsbar' END AS bookable_status
+                FROM Horse h
+                LEFT JOIN Pony p ON h.horse_id = p.horse_id
+                LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
+                ORDER BY h.horse_id ASC
+                LIMIT ? OFFSET ?
+                """;
+
+        LinkedHashMap<Integer, String> horses = new LinkedHashMap<>();
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, limit);
+            pstmt.setInt(2, offset);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    int id = rs.getInt("horse_id");
+                    String label = String.format("%s (%d år) | %s | %s",
+                            rs.getString("name"),
+                            rs.getInt("age"),
+                            rs.getString("details"),
+                            rs.getString("bookable_status"));
+                    horses.put(id, label);
+                }
+            }
+        }
+
+        return horses;
+    }
+
+    // Fetches current details for a specific horse so existing values can be displayed before updating.
+    // Returns: [0]=name, [1]=age, [2]=bookable ("true"/"false"), [3]=type ("FULLSIZE"/"PONY"),
+    //          [4]=minimum_rider_age (or ""), [5]=minimum_rider_length (or "")
+    public String[] getHorseDetails(int horseId) throws SQLException {
+        String sql = """
+                SELECT
+                    h.name,
+                    h.age,
+                    h.bookable,
+                    fh.minimum_rider_age,
+                    p.minimum_rider_length,
+                    CASE
+                        WHEN fh.horse_id IS NOT NULL THEN 'FULLSIZE'
+                        WHEN p.horse_id IS NOT NULL THEN 'PONY'
+                        ELSE ''
+                    END AS horse_type
+                FROM Horse h
+                LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
+                LEFT JOIN Pony p ON h.horse_id = p.horse_id
+                WHERE h.horse_id = ?
+                """;
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, horseId);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    return new String[] {
+                            rs.getString("name"),
+                            rs.getString("age") != null ? rs.getString("age") : "",
+                            String.valueOf(rs.getBoolean("bookable")),
+                            rs.getString("horse_type"),
+                            rs.getString("minimum_rider_age") != null ? rs.getString("minimum_rider_age") : "",
+                            rs.getString("minimum_rider_length") != null ? rs.getString("minimum_rider_length") : ""
+                    };
+                }
+            }
+        }
+        return null;
+    }
+
+    // Updates an existing horse's details and type-specific requirements inside a single transaction.
+    public boolean updateHorse(int horseId, String name, Integer age, boolean bookable,
+                               String horseType, Integer minimumRiderAge, Double minimumRiderLength) throws SQLException {
+        String updateHorseSql = """
+                UPDATE Horse
+                SET name = ?,
+                    age = ?,
+                    bookable = ?
+                WHERE horse_id = ?
+                """;
+
+        String updateFullSizeSql = """
+                UPDATE FullSizeHorse
+                SET minimum_rider_age = ?
+                WHERE horse_id = ?
+                """;
+
+        String updatePonySql = """
+                UPDATE Pony
+                SET minimum_rider_length = ?
+                WHERE horse_id = ?
+                """;
+
+        boolean originalAutoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+
+        try {
+            int rowsAffected;
+
+            // Step 1: Update shared horse information in Horse.
+            try (PreparedStatement horseStmt = conn.prepareStatement(updateHorseSql)) {
+                horseStmt.setString(1, name);
+
+                if (age != null) {
+                    horseStmt.setInt(2, age);
+                } else {
+                    horseStmt.setNull(2, java.sql.Types.INTEGER);
+                }
+
+                horseStmt.setBoolean(3, bookable);
+                horseStmt.setInt(4, horseId);
+                rowsAffected = horseStmt.executeUpdate();
+            }
+
+            // Step 2: Update type-specific fields in FullSizeHorse or Pony.
+            if ("FULLSIZE".equals(horseType)) {
+                try (PreparedStatement fshStmt = conn.prepareStatement(updateFullSizeSql)) {
+                    if (minimumRiderAge != null) {
+                        fshStmt.setInt(1, minimumRiderAge);
+                    } else {
+                        fshStmt.setNull(1, java.sql.Types.INTEGER);
+                    }
+                    fshStmt.setInt(2, horseId);
+                    fshStmt.executeUpdate();
+                }
+            } else if ("PONY".equals(horseType)) {
+                try (PreparedStatement ponyStmt = conn.prepareStatement(updatePonySql)) {
+                    if (minimumRiderLength != null) {
+                        ponyStmt.setDouble(1, minimumRiderLength);
+                    } else {
+                        ponyStmt.setNull(1, java.sql.Types.DECIMAL);
+                    }
+                    ponyStmt.setInt(2, horseId);
+                    ponyStmt.executeUpdate();
+                }
+            }
+
+            conn.commit();
+            return rowsAffected > 0;
+
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(originalAutoCommit);
+        }
+    }
+
+
+    // Student methods
+
     // Validates that the horse is bookable and that the student meets the horse's age or length requirements.
     public void validateStudentAndHorse(int studentId, int horseId) throws SQLException {
         String sql = """
@@ -514,7 +678,7 @@ public class DatabaseService {
 
 
     // Finds the lesson ID for an exact start date and time.
-    public Integer findLessonIdByStartTime(String startTime) throws SQLException {
+    /* public Integer findLessonIdByStartTime(String startTime) throws SQLException {
 
         String sql = """
             SELECT lesson_id
@@ -536,7 +700,7 @@ public class DatabaseService {
                 return lessonId;
             }
         }
-    }
+    }*/
 
     public LinkedHashMap<Integer, String> findUpcomingLessons(int limit, int offset) throws SQLException {
         String sql = """

@@ -59,6 +59,10 @@ public class ConsoleUI {
                     deleteStudentFromUserInput();
                     break;
 
+                case 10:
+                    updateHorseFromUserInput();
+                    break;
+
                 case 0:
                     System.out.println("Programmet avslutas.");
                     return;
@@ -81,7 +85,7 @@ public class ConsoleUI {
             if (type.equals("menu")) {
                 try {
                     int value = Integer.parseInt(input);
-                    if (value < 0 || value > 9) {
+                    if (value < 0 || value > 10) {
                         printError("Försök med en siffra från menyn!");
                         continue;
                     }
@@ -335,6 +339,67 @@ public class ConsoleUI {
         }
     }
 
+    // Keeps current horse age if input is blank; otherwise validates the new integer value (0-40).
+    private Integer enterUpdatedHorseAge(String label, String currentValue) {
+        String display = currentValue.isEmpty() ? "saknas" : currentValue + " år";
+        while (true) {
+            System.out.print(label + " [" + display + "]: ");
+            String input = scanner.nextLine().trim();
+
+            if (input.isEmpty()) {
+                return currentValue.isEmpty() ? null : Integer.parseInt(currentValue);
+            }
+            try {
+                int age = Integer.parseInt(input);
+                if (age >= 0 && age <= 40) {
+                    return age;
+                }
+                printError("Hästens ålder måste vara mellan 0 och 40 år.");
+            } catch (NumberFormatException e) {
+                printError("Ange ett giltigt heltal för ålder (0–40).");
+            }
+        }
+    }
+
+    // Keeps current minimum rider age if input is blank; otherwise validates the new integer value (4-110).
+    private Integer enterUpdatedMinRiderAge(String label, String currentValue) {
+        String display = currentValue.isEmpty() ? "saknas" : currentValue + " år";
+        while (true) {
+            System.out.print(label + " [" + display + "]: ");
+            String input = scanner.nextLine().trim();
+
+            if (input.isEmpty()) {
+                return currentValue.isEmpty() ? null : Integer.parseInt(currentValue);
+            }
+            try {
+                int age = Integer.parseInt(input);
+                if (age >= 4 && age <= 110) {
+                    return age;
+                }
+                printError("Ryttarens ålder måste vara mellan 4 och 110 år.");
+            } catch (NumberFormatException e) {
+                printError("Ange ett giltigt heltal för ålder (4–110).");
+            }
+        }
+    }
+
+    // Keeps current bookable status if input is blank; otherwise accepts "ja" or "nej".
+    private boolean enterUpdatedBookable(String label, boolean currentValue) {
+        String display = currentValue ? "ja" : "nej";
+        while (true) {
+            System.out.print(label + " [" + display + "] (ja/nej): ");
+            String input = scanner.nextLine().trim().toLowerCase();
+
+            if (input.isEmpty()) {
+                return currentValue;
+            }
+            if (input.equals("ja")) return true;
+            if (input.equals("nej")) return false;
+
+            printError("Skriv 'ja' eller 'nej', eller tryck Enter för att behålla nuvarande värde.");
+        }
+    }
+
 
     // ============================================================
     // PRINTING
@@ -351,6 +416,7 @@ public class ConsoleUI {
         System.out.println("[7] Lägg till elev");
         System.out.println("[8] Uppdatera elev");
         System.out.println("[9] Ta bort elev");
+        System.out.println("[10] Uppdatera häst");
         System.out.println("[0] Avsluta programmet");
     }
 
@@ -407,16 +473,67 @@ public class ConsoleUI {
 
     public void listAllHorses() {
         printHeader("Alla hästar");
+        int pageSize = 10;
+        int page = 0;
+
         try {
-            for (Horse horse : databaseService.getAllHorses()) {
-                printHorseDetails(horse);
-            }
+            while (true) { // Outer loop (fetches new page from database)
+                int offset = page * pageSize;
+                LinkedHashMap<Integer, String> fetched =
+                        databaseService.findHorsesPaginated(pageSize + 1, offset);
+
+                if (fetched.isEmpty()) {
+                    printError("Det finns inga hästar registrerade.");
+                    return;
+                }
+
+                boolean hasNextPage = fetched.size() > pageSize;
+
+                LinkedHashMap<Integer, String> horses = new LinkedHashMap<>();
+                for (var entry : fetched.entrySet()) {
+                    if (horses.size() == pageSize) break;
+                    horses.put(entry.getKey(), entry.getValue());
+                }
+
+                System.out.println("\nAlla hästar (sida " + (page + 1) + "):");
+                horses.forEach((id, label) ->
+                        System.out.println("[" + id + "] " + label));
+
+                while (true) { // Inner loop reads users input for current page
+                    String navHint = (hasNextPage ? "N = nästa sida, " : "")
+                            + (page > 0 ? "F = föregående, " : "")
+                            + "0 = avbryt";
+                    System.out.print("Navigera (" + navHint + "): ");
+                    String input = scanner.nextLine().trim();
+
+                    if (input.equals("0")) {
+                        return; // Ends method
+                    }
+                    if (input.equalsIgnoreCase("n")) {
+                        if (hasNextPage) {
+                            page++;
+                            break; // Breaks inner loop. Returns to outer loop and loads next page
+                        }
+                        printError("Du är redan på sista sidan.");
+                        continue; // Remains in inner loop.
+                    }
+                    if (input.equalsIgnoreCase("f")) {
+                        if (page > 0) {
+                            page--;
+                            break; // Breaks inner loop. Returns to outer loop and loads previous page.
+                        }
+                        printError("Du är redan på första sidan.");
+                        continue; // Stays in inner loop
+                    }
+
+                    printError("Välj ett giltigt alternativ.");
+                } // Inner loop ends
+            } // Outer loop ends.
+
         } catch (SQLException e) {
             printError("Kunde inte hämta hästar: " + e.getMessage());
         }
     }
-
-
 
     public void addHorseFromUserInput() {
         printHeader("Lägg till häst");
@@ -456,7 +573,7 @@ public class ConsoleUI {
         while (true) {
             try {
                 Integer horseId = promptHorseId();
-                if (horseId == null) return; // Återgå till huvudmenyn vid 0
+                if (horseId == null) return; // Return to main menu if input is 0
 
                 System.out.print("Tryck Enter för att ta bort hästen (0 för att avbryta): ");
                 String confirm = scanner.nextLine().trim();
@@ -480,6 +597,49 @@ public class ConsoleUI {
         }
     }
 
+    public void updateHorseFromUserInput() {
+        printHeader("Uppdatera häst");
+
+        while (true) {
+            try {
+                Integer horseId = promptHorseId();
+                if (horseId == null) return; // Return to main menu if user enters 0
+
+                String[] current = databaseService.getHorseDetails(horseId);
+                if (current == null) {
+                    printError("Kunde inte hämta hästens uppgifter.");
+                    continue;
+                }
+
+                // current[0]=name, [1]=age, [2]=bookable, [3]=horse_type, [4]=min_rider_age, [5]=min_rider_length
+                System.out.println("\nTryck Enter för att behålla nuvarande värde:");
+
+                String name = enterUpdatedName("Namn", current[0]);
+                Integer age = enterUpdatedHorseAge("Ålder", current[1]);
+                boolean bookable = enterUpdatedBookable("Bokningsbar på ridskolelektioner", Boolean.parseBoolean(current[2]));
+
+                String horseType = current[3];
+                Integer minRiderAge = null;
+                Double minRiderLength = null;
+
+                if ("FULLSIZE".equals(horseType)) {
+                    minRiderAge = enterUpdatedMinRiderAge("Lägsta tillåtna ryttarålder", current[4]);
+                } else if ("PONY".equals(horseType)) {
+                    minRiderLength = enterUpdatedLength("Minsta ryttarlängd i meter", current[5]);
+                }
+
+                if (databaseService.updateHorse(horseId, name, age, bookable, horseType, minRiderAge, minRiderLength)) {
+                    System.out.println("Hästens uppgifter har uppdaterats!");
+                } else {
+                    printError("Ingen ändring kunde sparas.");
+                }
+
+            } catch (SQLException e) {
+                printError("Kunde inte uppdatera hästen: " + e.getMessage());
+                return;
+            }
+        }
+    }
 
     // ============================================================
     // STUDENT MANAGEMENT
