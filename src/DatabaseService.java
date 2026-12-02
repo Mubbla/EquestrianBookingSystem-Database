@@ -337,6 +337,36 @@ public class DatabaseService {
         return horses;
     }
 
+    // Validates that the horse is bookable and that the student meets the horse's age or length requirements.
+    public void validateStudentAndHorse(int studentId, int horseId) throws SQLException {
+        String sql = """
+            SELECT 1
+            FROM Student s
+            JOIN Horse h ON h.horse_id = ?
+            LEFT JOIN FullSizeHorse fsh ON fsh.horse_id = h.horse_id
+            LEFT JOIN Pony p ON p.horse_id = h.horse_id
+            WHERE s.person_id = ?
+              AND h.bookable = TRUE
+              AND (fsh.minimum_rider_age IS NULL OR s.rider_age >= fsh.minimum_rider_age)
+              AND (p.minimum_rider_length IS NULL OR s.rider_length >= p.minimum_rider_length)
+            """;
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, horseId);
+            pstmt.setInt(2, studentId);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                // Throws an exception if the horse is not bookable or the student does not meet the requirements.
+                if (!rs.next()) {
+                    throw new IllegalStateException(
+                            "Bokningskraven för ålder eller längd uppfylls inte."
+                    );
+                }
+            }
+        }
+    }
+
+
     // Finds the lesson ID for an exact start date and time.
     public Integer findLessonIdByStartTime(String startTime) throws SQLException {
 

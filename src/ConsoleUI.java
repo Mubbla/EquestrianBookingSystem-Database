@@ -354,8 +354,26 @@ public class ConsoleUI {
                 studentId = promptStudentId();
                 if (studentId == null) return; // Cancel booking if user enters 0
 
-                horseId = promptHorseId();
-                if (horseId == null) return;   // Cancel booking if user enters 0
+                boolean backToStudent = false;
+
+                // Loop horse selection until a compatible horse is chosen or the user cancels
+                while (true) {
+                    horseId = promptHorseId();
+                    if (horseId == null) {
+                        backToStudent = true; // User entered 0; go back to student selection
+                        break;
+                    }
+
+
+                    try {
+                        databaseService.validateStudentAndHorse(studentId, horseId);
+                        break; // Student and horse are compatible; proceed to lesson selection
+                    } catch (IllegalStateException e) {
+                        printError(e.getMessage() + " Välj en annan häst.");
+                    }
+                }
+
+                if (horseId == null) continue; // Go back to promptStudentId() instead of promptLessonId()
 
                 lessonId = promptLessonId();
                 if (lessonId == null) return;  // Cancel booking if user enters 0
