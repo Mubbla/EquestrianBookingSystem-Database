@@ -162,6 +162,152 @@ public class DatabaseService {
         return fullSizeHorseList;
     }
 
+    // Inserts a new full-size horse into Horse and FullSizeHorse inside a single transaction.
+    public int addFullSizeHorse(String name, Integer age, boolean bookable, int minimumRiderAge) throws SQLException {
+        String insertHorseSql = """
+                INSERT INTO Horse (
+                    name,
+                    age,
+                    bookable
+                )
+                VALUES (?, ?, ?)
+                """;
+
+        String insertFullSizeSql = """
+                INSERT INTO FullSizeHorse (
+                    horse_id,
+                    minimum_rider_age
+                )
+                VALUES (?, ?)
+                """;
+
+        boolean originalAutoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+
+        try {
+            int horseId = insertBaseHorse(insertHorseSql, name, age, bookable);
+
+            try (PreparedStatement fshStmt = conn.prepareStatement(insertFullSizeSql)) {
+                fshStmt.setInt(1, horseId);
+                fshStmt.setInt(2, minimumRiderAge);
+                fshStmt.executeUpdate();
+            }
+
+            conn.commit();
+            return horseId;
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(originalAutoCommit);
+        }
+    }
+
+    // Inserts a new pony into Horse and Pony inside a single transaction.
+    public int addPony(String name, Integer age, boolean bookable, double minimumRiderLength) throws SQLException {
+        String insertHorseSql = """
+                INSERT INTO Horse (
+                    name,
+                    age,
+                    bookable
+                )
+                VALUES (?, ?, ?)
+                """;
+
+        String insertPonySql = """
+                INSERT INTO Pony (
+                    horse_id,
+                    minimum_rider_length
+                )
+                VALUES (?, ?)
+                """;
+
+        boolean originalAutoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+
+        try {
+            int horseId = insertBaseHorse(insertHorseSql, name, age, bookable);
+
+            try (PreparedStatement ponyStmt = conn.prepareStatement(insertPonySql)) {
+                ponyStmt.setInt(1, horseId);
+                ponyStmt.setDouble(2, minimumRiderLength);
+                ponyStmt.executeUpdate();
+            }
+
+            conn.commit();
+            return horseId;
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(originalAutoCommit);
+        }
+    }
+
+    // Helper that inserts the shared row in Horse and returns the generated horse_id.
+    private int insertBaseHorse(String sql, String name, Integer age, boolean bookable) throws SQLException {
+        try (PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            pstmt.setString(1, name);
+
+            if (age != null) {
+                pstmt.setInt(2, age);
+            } else {
+                pstmt.setNull(2, java.sql.Types.INTEGER);
+            }
+
+            pstmt.setBoolean(3, bookable);
+            pstmt.executeUpdate();
+
+            try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+                throw new SQLException("Kunde inte hämta genererat häst-id.");
+            }
+        }
+    }
+
+    // Deletes a horse from the database. Throws SQLIntegrityConstraintViolationException if linked to bookings.
+    public boolean deleteHorse(int horseId) throws SQLException {
+        String deletePonySql = "DELETE FROM Pony WHERE horse_id = ?";
+        String deleteFullSizeSql = "DELETE FROM FullSizeHorse WHERE horse_id = ?";
+        String deleteOwnershipSql = "DELETE FROM HorseOwnership WHERE horse_id = ?";
+        String deleteHorseSql = "DELETE FROM Horse WHERE horse_id = ?";
+
+        boolean originalAutoCommit = conn.getAutoCommit();
+        conn.setAutoCommit(false);
+
+        try {
+            try (PreparedStatement stmt = conn.prepareStatement(deletePonySql)) {
+                stmt.setInt(1, horseId);
+                stmt.executeUpdate();
+            }
+            try (PreparedStatement stmt = conn.prepareStatement(deleteFullSizeSql)) {
+                stmt.setInt(1, horseId);
+                stmt.executeUpdate();
+            }
+            try (PreparedStatement stmt = conn.prepareStatement(deleteOwnershipSql)) {
+                stmt.setInt(1, horseId);
+                stmt.executeUpdate();
+            }
+
+            int rowsAffected;
+            try (PreparedStatement stmt = conn.prepareStatement(deleteHorseSql)) {
+                stmt.setInt(1, horseId);
+                rowsAffected = stmt.executeUpdate();
+            }
+
+            conn.commit();
+            return rowsAffected > 0;
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(originalAutoCommit);
+        }
+    }
+
+
     // ============================================================
     // BOOKING FUNCTIONS
     // ============================================================

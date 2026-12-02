@@ -1,19 +1,15 @@
 // ConsoleUI.java
-import java.util.ArrayList;
 import java.util.Scanner;
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
 
 public class ConsoleUI {
 
-    private ArrayList<Horse> horses;
-    private BookingHandler bookingHandler;
     private DatabaseService databaseService;
     private Scanner scanner;
 
     public ConsoleUI(DatabaseService databaseService) {
         this.databaseService = databaseService;
-        this.bookingHandler = new BookingHandler();
         this.scanner = new Scanner(System.in);
     }
 
@@ -22,8 +18,6 @@ public class ConsoleUI {
     // ============================================================
 
     public void start() throws SQLException {
-        horses = databaseService.getAllHorses();
-
         while (true) {
             printMainMenu();
             int menuChoice = Integer.parseInt(enterAndValidateInput("Välj alternativ:", "menu"));
@@ -80,7 +74,6 @@ public class ConsoleUI {
     // ============================================================
 
     public String enterAndValidateInput(String prompt, String type) {
-        String errorMessage;
         while (true) {
             System.out.print(prompt + " ");
             String input = scanner.nextLine().trim();
@@ -92,7 +85,7 @@ public class ConsoleUI {
                         printError("Försök med en siffra från menyn!");
                         continue;
                     }
-                    return input; //valid input
+                    return input; // valid input
                 } catch (NumberFormatException e) {
                     printError("Försök med en siffra från menyn!");
                     continue;
@@ -107,47 +100,64 @@ public class ConsoleUI {
                 continue;
             }
 
-            if (type.equals("age")) {
+            if (type.equals("horseAge")) {
                 try {
                     int age = Integer.parseInt(input);
-                    if (age < 0) {
-                        printError("Ålder kan inte vara negativ.");
+                    if (age < 0 || age > 40) {
+                        printError("Hästens ålder måste vara mellan 0 och 40 år.");
                         continue;
                     }
                     return input;
                 } catch (NumberFormatException e) {
-                    printError("Åldern är orimligt hög. Ange ett giltigt heltal.");
+                    printError("Ange ett giltigt heltal för ålder (0–40).");
                     continue;
                 }
             }
 
-            try {
-                if (type.equals("horsetype")) {
+            if (type.equals("riderAge")) {
+                try {
+                    int age = Integer.parseInt(input);
+                    if (age < 4 || age > 110) {
+                        printError("Ryttarens ålder måste vara mellan 4 och 110 år.");
+                        continue;
+                    }
+                    return input;
+                } catch (NumberFormatException e) {
+                    printError("Ange ett giltigt heltal för ålder (4–110).");
+                    continue;
+                }
+            }
+
+            if (type.equals("horsetype")) {
+                try {
                     int intValue = Integer.parseInt(input);
                     if (intValue >= 1 && intValue <= 3) {
                         return input;
                     }
                     printError("Försök med ett nummer på listan.");
+                    continue;
+                } catch (NumberFormatException e) {
+                    printError("Försök med ett nummer i listan!");
+                    continue;
                 }
             }
-            catch (NumberFormatException e) {
-                printError("Försök med ett nummer i listan!");
-            }
 
-            try {
-                double value = Double.parseDouble(input);
-                if (type.equals("length")) {
+            if (type.equals("length")) {
+                try {
+                    double value = Double.parseDouble(input);
                     if (value <= 0) {
                         printError("Orimlig längd.");
                         continue;
                     }
                     return input;
+                } catch (NumberFormatException e) {
+                    printError("Längd måste vara ett decimaltal.");
+                    continue;
                 }
-            } catch (NumberFormatException e) {
-                printError("Längd måste vara ett decimaltal.");
             }
         }
     }
+
     private String enterNameOrCancel(String prompt) {
         while (true) {
             System.out.print(prompt + " (0 för att avbryta): ");
@@ -294,13 +304,44 @@ public class ConsoleUI {
         }
     }
 
+    // Validates horse type selection (1 = Full-size horse, 2 = Pony).
+    private int enterHorseTypeChoice() {
+        while (true) {
+            System.out.print("Välj typ (1 eller 2): ");
+            String input = scanner.nextLine().trim();
+
+            if (input.equals("1") || input.equals("2")) {
+                return Integer.parseInt(input);
+            }
+            printError("Välj 1 (Stor häst) eller 2 (Ponny).");
+        }
+    }
+
+    // Reads required rider length in meters (accepts both comma and dot).
+    private double enterRequiredLength(String prompt) {
+        while (true) {
+            System.out.print(prompt + " ");
+            String input = scanner.nextLine().trim().replace(',', '.');
+
+            try {
+                double value = Double.parseDouble(input);
+                if (value > 0 && value < 3.0) {
+                    return value;
+                }
+                printError("Orimlig längd. Ange i meter (t.ex. 1.35).");
+            } catch (NumberFormatException e) {
+                printError("Längd måste vara ett decimaltal.");
+            }
+        }
+    }
+
 
     // ============================================================
     // PRINTING
     // ============================================================
 
     private void printMainMenu() {
-        System.out.println("\n=== RK BETTETS BOKNINGSSYSTEM ===");
+        System.out.println("\n=== RIDSÄLLSKAPET BETTETS BOKNINGSSYSTEM ===");
         System.out.println("[1] Lista alla");
         System.out.println("[2] Lista alla bokningskrav");
         System.out.println("[3] Lägg till");
@@ -318,11 +359,10 @@ public class ConsoleUI {
     }
 
     private void printHorseTypeMenu() {
-        //printHeader("Hästtyp");
         System.out.println("1. Stor häst");
         System.out.println("2. Ponny");
-        System.out.println("3. Privat häst");
     }
+
 
     private void printHorseDetails(Horse horse) {
         System.out.println(horse.getDetails());
@@ -344,15 +384,6 @@ public class ConsoleUI {
         printError("Det finns ingen häst med namnet " + name + " i systemet!");
     }
 
-    private void printWrongHorseType(Horse horse) {
-        printError(horse.getName() + " är en " + horse.getType() + ". Gör om ditt val!");
-    }
-
-    private void printBookingFailed(Horse horse) {
-        printError("Bokningen misslyckades.");
-        System.out.println(horse.getBookingRequirement());
-    }
-
     // ============================================================
     // YES/NO
     // ============================================================
@@ -369,93 +400,86 @@ public class ConsoleUI {
         }
     }
 
-    private boolean askAbort() {
-        return askYesNo("Vill du avbryta?");
-    }
-
     // ============================================================
     // HORSE MANAGEMENT
     // ============================================================
 
+
     public void listAllHorses() {
         printHeader("Alla hästar");
-        for (Horse horse : horses) {
-            printHorseDetails(horse);
+        try {
+            for (Horse horse : databaseService.getAllHorses()) {
+                printHorseDetails(horse);
+            }
+        } catch (SQLException e) {
+            printError("Kunde inte hämta hästar: " + e.getMessage());
         }
     }
 
-    public void listAllBookingRequirements() {
-        printHeader("Bokningskrav");
-        for (Horse horse : horses) {
-            printBookingRequirement(horse);
-        }
-    }
+
 
     public void addHorseFromUserInput() {
+        printHeader("Lägg till häst");
 
         while (true) {
-            printHeader("Hästinfo");
-            String horseName = enterAndValidateInput("Namn:", "name");
+            String horseName = enterNameOrCancel("Ange hästens namn");
+            if (horseName == null) return; // Return to main menu if user enters 0
 
-            int age = Integer.parseInt(enterAndValidateInput("Ålder:", "age"));
+            int age = Integer.parseInt(enterAndValidateInput("Ålder:", "horseAge"));
+            boolean bookable = askYesNo("Kan hästen bokas på ridskolelektioner?");
+
             printHorseTypeMenu();
+            int typeChoice = enterHorseTypeChoice();
 
-            int typeChoice = Integer.parseInt(enterAndValidateInput("Välj typ:", "horsetype"));
+            try {
+                int horseId;
+                if (typeChoice == 1) {
+                    int minRiderAge = Integer.parseInt(
+                            enterAndValidateInput("Lägsta tillåtna ryttarålder:", "riderAge"));
+                    horseId = databaseService.addFullSizeHorse(horseName, age, bookable, minRiderAge);
+                } else {
+                    double minRiderLength = enterRequiredLength("Minsta ryttarlängd i meter (t.ex. 1.35):");
+                    horseId = databaseService.addPony(horseName, age, bookable, minRiderLength);
+                }
 
-            Horse horse = null;
+                System.out.println("Hästen har registrerats i databasen! Häst-id: " + horseId);
 
-            switch (typeChoice) {
-                case 1:
-                    printHeader("Ryttarinfo");
-                    int ageLimitInt = Integer.parseInt(
-                            enterAndValidateInput("Lägsta tillåtna ålder:", "age"));
-                    horse = new FullSizeHorse(horseName, age, ageLimitInt);
-                    break;
-
-                case 2:
-                    printHeader("Ryttarinfo");
-                    double minRiderLength = Double.parseDouble(
-                            enterAndValidateInput("Minsta längd (meter):", "length"));
-                    horse = new Pony(horseName, age, minRiderLength);
-                    break;
-
-                case 3:
-                    printHeader("Ägarinfo");
-                    String ownerName = enterAndValidateInput("Ägarens namn:", "name");
-                    boolean contactable = askYesNo("Kan ägaren kontaktas?");
-                    Person owner = new Person(ownerName, contactable);
-                    horse = new PrivateHorse(horseName, age, owner);
-                    break;
+            } catch (SQLException e) {
+                printError("Hästen kunde inte sparas: " + e.getMessage());
             }
-
-            if (horse != null) {
-                horses.add(horse);
-                System.out.println("Hästen har registrerats!");
-            } else {
-                printError("Registreringen misslyckades.");
-            }
-
-            if (askAbort()) return;
         }
     }
 
     public void deleteHorse() {
+        printHeader("Ta bort häst");
 
         while (true) {
-            printHeader("Ta bort häst");
-            String horseName = enterAndValidateInput("Namn:", "name");
-            Horse found = findHorse(horseName);
+            try {
+                Integer horseId = promptHorseId();
+                if (horseId == null) return; // Återgå till huvudmenyn vid 0
 
-            if (found != null) {
-                horses.remove(found);
-                System.out.println(found.getName() + " har tagits bort.");
-            } else {
-                printHorseNotFound(horseName);
+                System.out.print("Tryck Enter för att ta bort hästen (0 för att avbryta): ");
+                String confirm = scanner.nextLine().trim();
+                if (confirm.equals("0")) {
+                    System.out.println("Borttagning avbruten.");
+                    continue;
+                }
+
+                if (databaseService.deleteHorse(horseId)) {
+                    System.out.println("Hästen har tagits bort!");
+                } else {
+                    printError("Kunde inte ta bort hästen.");
+                }
+
+            } catch (java.sql.SQLIntegrityConstraintViolationException e) {
+                printError("Hästen kan inte tas bort eftersom det finns bokningar kopplade till hästen.");
+            } catch (SQLException e) {
+                printError("Ett databasfel uppstod: " + e.getMessage());
+                return;
             }
-
-            if (askAbort()) return;
         }
     }
+
 
     // ============================================================
     // STUDENT MANAGEMENT
@@ -558,8 +582,6 @@ public class ConsoleUI {
         }
     }
 
-
-
     // ============================================================
     // BOOKINGS
     // ============================================================
@@ -575,16 +597,12 @@ public class ConsoleUI {
                 studentId = promptStudentId();
                 if (studentId == null) return; // Cancel booking if user enters 0
 
-                boolean backToStudent = false;
-
                 // Loop horse selection until a compatible horse is chosen or the user cancels
                 while (true) {
                     horseId = promptHorseId();
                     if (horseId == null) {
-                        backToStudent = true; // User entered 0; go back to student selection
                         break;
                     }
-
 
                     try {
                         databaseService.validateStudentAndHorse(studentId, horseId);
@@ -667,6 +685,17 @@ public class ConsoleUI {
                 printError("Bokningen kunde inte avbokas: " + e.getMessage());
                 return;
             }
+        }
+    }
+
+    public void listAllBookingRequirements() {
+        printHeader("Bokningskrav");
+        try {
+            for (Horse horse : databaseService.getAllHorses()) {
+                printBookingRequirement(horse);
+            }
+        } catch (SQLException e) {
+            printError("Kunde inte hämta bokningskrav: " + e.getMessage());
         }
     }
 
@@ -796,16 +825,5 @@ public class ConsoleUI {
 
         printError("Välj ett id från listan. (0 för att avbryta)");
         }
-    }
-
-    // ============================================================
-    // FIND HORSE
-    // ============================================================
-
-    public Horse findHorse(String name) {
-        for (Horse horse : horses) {
-            if (horse.getName().equalsIgnoreCase(name)) return horse;
-        }
-        return null;
     }
 }
