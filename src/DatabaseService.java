@@ -307,147 +307,6 @@ public class DatabaseService {
         }
     }
 
-
-    // ============================================================
-    // BOOKING FUNCTIONS
-    // ============================================================
-
-    public int createBooking(int studentId, int horseId, int lessonId)
-            throws SQLException {
-        // Defines the parameterized SQL statement for inserting a booking.
-        String sql = """
-                INSERT INTO Booking (student_id, horse_id, lesson_id)
-                SELECT s.person_id, h.horse_id, l.lesson_id
-                FROM Student s
-                JOIN Horse h ON h.horse_id = ?
-                JOIN Lesson l ON l.lesson_id = ?
-                LEFT JOIN FullSizeHorse fsh ON fsh.horse_id = h.horse_id
-                LEFT JOIN Pony p ON p.horse_id = h.horse_id
-                WHERE s.person_id = ?
-                  AND l.starts_at > NOW()
-                  AND h.bookable = TRUE
-                  AND (fsh.minimum_rider_age IS NULL OR s.rider_age >= fsh.minimum_rider_age)
-                  AND (p.minimum_rider_length IS NULL OR s.rider_length >= p.minimum_rider_length)
-                  AND (
-                      SELECT COUNT(*)
-                      FROM Booking b
-                      WHERE b.lesson_id = l.lesson_id
-                        AND b.status = 'BOOKED'
-                  ) < l.capacity
-                """;
-
-        // Binds the method parameters to the placeholders(?) and executes the INSERT.
-        try (PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            pstmt.setInt(1, horseId);
-            pstmt.setInt(2, lessonId);
-            pstmt.setInt(3, studentId);
-
-            // No row inserted
-            if (pstmt.executeUpdate() == 0) {
-                throw new IllegalStateException(
-                        "Bokningen nekades: kontrollera att lektionen inte är fullbokad/passerad, "
-                                + "att hästen är bokningsbar och att eleven uppfyller hästens krav.");
-            }
-
-            // Reads the auto-generated booking_id of the row that was just inserted.
-            try (ResultSet keys = pstmt.getGeneratedKeys()) {
-                if (keys.next()) {
-                    return keys.getInt(1);
-                }
-                // Should not happen after a successful insert.
-                throw new SQLException("Bokningen sparades, men inget boknings-id returnerades.");
-            }
-        }
-    }
-    public LinkedHashMap<Integer, String> findActiveBookings() throws SQLException {
-        String sql = """
-                SELECT
-                    b.booking_id,
-                    p.name AS student_name,
-                    h.name AS horse_name,
-                    DATE_FORMAT(l.starts_at, '%Y-%m-%d %H:%i') AS start_str
-                FROM Booking b
-                JOIN Person p ON b.student_id = p.person_id
-                JOIN Horse h ON b.horse_id = h.horse_id
-                JOIN Lesson l ON b.lesson_id = l.lesson_id
-                WHERE b.status = 'BOOKED'
-                  AND l.starts_at > NOW()
-                ORDER BY l.starts_at ASC, b.booking_id ASC
-                """;
-
-        LinkedHashMap<Integer, String> bookings = new LinkedHashMap<>();
-
-        try (PreparedStatement pstmt = conn.prepareStatement(sql);
-             ResultSet rs = pstmt.executeQuery()) {
-
-            while (rs.next()) {
-                int id = rs.getInt("booking_id");
-                String label = String.format("%s | Elev: %s | Häst: %s",
-                        rs.getString("start_str"),
-                        rs.getString("student_name"),
-                        rs.getString("horse_name"));
-                bookings.put(id, label);
-            }
-        }
-
-        return bookings;
-    }
-
-    public boolean cancelBooking(int bookingId) throws SQLException {
-
-        // Defines the parameterized SQL statement for inserting a booking.
-        String sql = """
-            UPDATE Booking
-            SET status = 'CANCELLED'
-            WHERE booking_id = ?
-              AND status = 'BOOKED'
-            """;
-        // Binds the method parameters to the placeholder(?) and executes the UPDATE.
-        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setInt(1, bookingId);
-            return pstmt.executeUpdate() == 1;
-        }
-    }
-    // Finds students by a partial name match and maps each student ID
-    // to a display label containing the student's name and email.
-    public LinkedHashMap<Integer, String> findStudentsByName(String name)
-            throws SQLException {
-
-        // Maps each student ID to a display label with the student's name and email.
-        LinkedHashMap<Integer, String> students = new LinkedHashMap<>();
-
-        String sql = """
-            SELECT s.person_id AS student_id,
-                   p.name,
-                   p.email
-            FROM Student s
-            JOIN Person p ON p.person_id = s.person_id
-            WHERE p.name LIKE ?
-            ORDER BY p.name, s.person_id
-            """;
-
-        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, "%" + name + "%");
-
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    int studentId = rs.getInt("student_id");
-                    String studentName = rs.getString("name");
-                    String email = rs.getString("email");
-
-                    String label = email == null
-                            ? studentName
-                            : studentName + " (" + email + ")";
-
-                    students.put(studentId, label);
-                }
-            }
-        }
-
-        return students;
-    }
-
-    // Horse methods
     public LinkedHashMap<Integer, String> findHorsesByName(String name)
             throws SQLException {
         LinkedHashMap<Integer, String> horses = new LinkedHashMap<>();
@@ -645,7 +504,106 @@ public class DatabaseService {
     }
 
 
-    // Student methods
+    // ============================================================
+    // BOOKING FUNCTIONS
+    // ============================================================
+
+    public int createBooking(int studentId, int horseId, int lessonId)
+            throws SQLException {
+        // Defines the parameterized SQL statement for inserting a booking.
+        String sql = """
+                INSERT INTO Booking (student_id, horse_id, lesson_id)
+                SELECT s.person_id, h.horse_id, l.lesson_id
+                FROM Student s
+                JOIN Horse h ON h.horse_id = ?
+                JOIN Lesson l ON l.lesson_id = ?
+                LEFT JOIN FullSizeHorse fsh ON fsh.horse_id = h.horse_id
+                LEFT JOIN Pony p ON p.horse_id = h.horse_id
+                WHERE s.person_id = ?
+                  AND l.starts_at > NOW()
+                  AND h.bookable = TRUE
+                  AND (fsh.minimum_rider_age IS NULL OR s.rider_age >= fsh.minimum_rider_age)
+                  AND (p.minimum_rider_length IS NULL OR s.rider_length >= p.minimum_rider_length)
+                  AND (
+                      SELECT COUNT(*)
+                      FROM Booking b
+                      WHERE b.lesson_id = l.lesson_id
+                        AND b.status = 'BOOKED'
+                  ) < l.capacity
+                """;
+
+        // Binds the method parameters to the placeholders(?) and executes the INSERT.
+        try (PreparedStatement pstmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            pstmt.setInt(1, horseId);
+            pstmt.setInt(2, lessonId);
+            pstmt.setInt(3, studentId);
+
+            // No row inserted
+            if (pstmt.executeUpdate() == 0) {
+                throw new IllegalStateException(
+                        "Bokningen nekades: kontrollera att lektionen inte är fullbokad/passerad, "
+                                + "att hästen är bokningsbar och att eleven uppfyller hästens krav.");
+            }
+
+            // Reads the auto-generated booking_id of the row that was just inserted.
+            try (ResultSet keys = pstmt.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+                // Should not happen after a successful insert.
+                throw new SQLException("Bokningen sparades, men inget boknings-id returnerades.");
+            }
+        }
+    }
+    public LinkedHashMap<Integer, String> findActiveBookings() throws SQLException {
+        String sql = """
+                SELECT
+                    b.booking_id,
+                    p.name AS student_name,
+                    h.name AS horse_name,
+                    DATE_FORMAT(l.starts_at, '%Y-%m-%d %H:%i') AS start_str
+                FROM Booking b
+                JOIN Person p ON b.student_id = p.person_id
+                JOIN Horse h ON b.horse_id = h.horse_id
+                JOIN Lesson l ON b.lesson_id = l.lesson_id
+                WHERE b.status = 'BOOKED'
+                  AND l.starts_at > NOW()
+                ORDER BY l.starts_at ASC, b.booking_id ASC
+                """;
+
+        LinkedHashMap<Integer, String> bookings = new LinkedHashMap<>();
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+
+            while (rs.next()) {
+                int id = rs.getInt("booking_id");
+                String label = String.format("%s | Elev: %s | Häst: %s",
+                        rs.getString("start_str"),
+                        rs.getString("student_name"),
+                        rs.getString("horse_name"));
+                bookings.put(id, label);
+            }
+        }
+
+        return bookings;
+    }
+
+    public boolean cancelBooking(int bookingId) throws SQLException {
+
+        // Defines the parameterized SQL statement for inserting a booking.
+        String sql = """
+            UPDATE Booking
+            SET status = 'CANCELLED'
+            WHERE booking_id = ?
+              AND status = 'BOOKED'
+            """;
+        // Binds the method parameters to the placeholder(?) and executes the UPDATE.
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, bookingId);
+            return pstmt.executeUpdate() == 1;
+        }
+    }
 
     // Validates that the horse is bookable and that the student meets the horse's age or length requirements.
     public void validateStudentAndHorse(int studentId, int horseId) throws SQLException {
@@ -675,32 +633,6 @@ public class DatabaseService {
             }
         }
     }
-
-
-    // Finds the lesson ID for an exact start date and time.
-    /* public Integer findLessonIdByStartTime(String startTime) throws SQLException {
-
-        String sql = """
-            SELECT lesson_id
-            FROM Lesson
-            WHERE starts_at = STR_TO_DATE(?, '%Y-%m-%d %H:%i')
-            ORDER BY lesson_id
-            """;
-
-        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            pstmt.setString(1, startTime);
-
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (!rs.next()) {
-                    return null;
-                }
-
-                int lessonId = rs.getInt("lesson_id");
-
-                return lessonId;
-            }
-        }
-    }*/
 
     public LinkedHashMap<Integer, String> findUpcomingLessons(int limit, int offset) throws SQLException {
         String sql = """
@@ -745,6 +677,46 @@ public class DatabaseService {
     // ============================================================
     // STUDENT FUNCTIONS
     // ============================================================
+
+    // Finds students by a partial name match and maps each student ID
+    // to a display label containing the student's name and email.
+    public LinkedHashMap<Integer, String> findStudentsByName(String name)
+            throws SQLException {
+
+        // Maps each student ID to a display label with the student's name and email.
+        LinkedHashMap<Integer, String> students = new LinkedHashMap<>();
+
+        String sql = """
+            SELECT s.person_id AS student_id,
+                   p.name,
+                   p.email
+            FROM Student s
+            JOIN Person p ON p.person_id = s.person_id
+            WHERE p.name LIKE ?
+            ORDER BY p.name, s.person_id
+            """;
+
+        try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setString(1, "%" + name + "%");
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    int studentId = rs.getInt("student_id");
+                    String studentName = rs.getString("name");
+                    String email = rs.getString("email");
+
+                    String label = email == null
+                            ? studentName
+                            : studentName + " (" + email + ")";
+
+                    students.put(studentId, label);
+                }
+            }
+        }
+
+        return students;
+    }
+
     // Creates a new person and links them as a student inside a single database transaction.
     public int addStudent(String name, String email, String phone, Double riderLength, Integer riderAge) throws SQLException {
         String insertPersonSql = "INSERT INTO Person (name, email, phone) VALUES (?, ?, ?)";
