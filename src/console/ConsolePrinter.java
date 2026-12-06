@@ -1,3 +1,7 @@
+package console;
+
+import model.Horse;
+
 // ConsolePrinter.java
 public class ConsolePrinter {
 

@@ -1,3 +1,9 @@
+package app;
+
+import console.ConsoleUI;
+import database.DatabaseConnection;
+import database.DatabaseService;
+
 import java.sql.Connection;
 import java.sql.SQLException;
 

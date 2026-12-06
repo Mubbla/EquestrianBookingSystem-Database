@@ -1,3 +1,5 @@
+package model;
+
 public class PrivateHorse extends Horse {
 
     private Person owner;

@@ -1,27 +1,30 @@
-public class Pony extends Horse implements Bookable {
+package model;
 
-    private double minRiderLength;
+public class FullSizeHorse extends Horse implements Bookable {
 
-    public Pony(String name, int age, double lengthLimit) {
+    private int minRiderAge;
+
+    public FullSizeHorse(String name, int age, int minRiderAge) {
         // Call the superclass constructor to initialize shared Horse fields
         super(name, age, true);
+
         // Initialize subclass-specific field
-        this.minRiderLength = lengthLimit;
+        this.minRiderAge = minRiderAge;
     }
     //Getter
-    public double getMinRiderLength() {
-        return minRiderLength;
+    public Integer getMinRiderAge() {
+        return minRiderAge;
     }
 
     // Overrides the base class methods to display subclass-specific details
     @Override
     public String getType() {
-        return "ponny";
+        return "stor häst";
     }
 
     @Override
     public String getDetails() {
-        return "=== " + getName() + " (Ponny) ===\n" +
+        return "=== " + getName() + " (Stor häst) ===\n" +
                 "Ålder: " + getAge() + "\n" +
                 "Ägare: " + getOwnerDetails() + "\n" +
                 "Tillgänglig för bokning: " + (isAvailable() ? "Ja" : "Nej") + "\n";
@@ -29,18 +32,18 @@ public class Pony extends Horse implements Bookable {
 
     @Override
     public String getBookingRequirement() {
-        return "=== " + getName() + " (Ponny) ===\n" +
-                "Krav: Minst " + getMinRiderLength() + " m för att boka.\n";
+        return "=== " + getName() + " (Stor häst) ===\n" +
+                "Krav: Minst " + getMinRiderAge() + " år för att boka.\n";
     }
 
     // Interface implementation of book and cancelBooking
     @Override
-    public boolean book(String riderLength) {
-        double riderLengthDouble = Double.parseDouble(riderLength);
+    public boolean book(String riderAge) {
+        int riderAgeInt = Integer.parseInt(riderAge);
 
-        boolean canBook = riderLengthDouble >= minRiderLength;
+        boolean canBook = riderAgeInt >= this.getMinRiderAge();
         if (canBook) {
-            this.setAvailable(false); // If booking succeeded – pony no longer available
+            this.setAvailable(false); // If booking succeeded – horse no longer available
         }
 
         return canBook; // true = booked, false = failed booking

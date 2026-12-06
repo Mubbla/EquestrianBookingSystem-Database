@@ -1,4 +1,6 @@
-// StudentConsoleHandler.java
+package console;// StudentConsoleHandler.java
+import database.DatabaseService;
+
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
 
