@@ -1,4 +1,6 @@
-// ConsoleUI.java
+package console;// ConsoleUI.java
+import database.DatabaseService;
+
 import java.util.Scanner;
 import java.sql.SQLException;
 

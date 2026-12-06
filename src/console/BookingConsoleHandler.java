@@ -1,4 +1,7 @@
-// BookingConsoleHandler.java
+package console;// BookingConsoleHandler.java
+import database.DatabaseService;
+import model.Horse;
+
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
 

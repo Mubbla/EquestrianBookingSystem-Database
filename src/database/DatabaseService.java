@@ -1,4 +1,8 @@
-// DatabaseService.java
+package database;// DatabaseService.java
+import model.FullSizeHorse;
+import model.Horse;
+import model.Pony;
+
 import java.util.ArrayList;
 import java.sql.Connection;
 import java.sql.PreparedStatement;

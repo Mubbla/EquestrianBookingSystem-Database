@@ -1,4 +1,6 @@
-// HorseConsoleHandler.java
+package console;// HorseConsoleHandler.java
+import database.DatabaseService;
+
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
 
