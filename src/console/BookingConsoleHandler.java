@@ -132,17 +132,6 @@ public class BookingConsoleHandler {
         }
     }
 
-    /*public void listAllBookingRequirements() {
-        printer.printHeader("Bokningskrav");
-        try {
-            for (Horse horse : horseDatabaseService.getAllHorses()) {
-                printer.printBookingRequirement(horse);
-            }
-        } catch (SQLException e) {
-            printer.printError("Kunde inte hämta bokningskrav: " + e.getMessage());
-        }
-    }*/
-
     public Integer promptLessonId() throws SQLException {
         int pageSize = 10;
         int page = 0;

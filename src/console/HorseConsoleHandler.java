@@ -128,7 +128,7 @@ public class HorseConsoleHandler {
                     continue;
                 }
 
-                if (databaseService.deleteHorse(horseId)) {
+                if (databaseService.deactivateHorse(horseId)) {
                     System.out.println("Hästen har tagits bort!");
                 } else {
                     printer.printError("Kunde inte ta bort hästen.");

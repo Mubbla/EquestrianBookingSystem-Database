@@ -6,12 +6,13 @@ USE EquestrianBookingSystem;
 
 -- Stores information shared by all people in the system.
 CREATE TABLE Person (
-    person_id INT NOT NULL AUTO_INCREMENT,
-    name VARCHAR(100) NOT NULL,
-    email VARCHAR(255) UNIQUE,
-    phone VARCHAR(30) NULL,
-    
-    PRIMARY KEY (person_id)
+                        person_id INT NOT NULL AUTO_INCREMENT,
+                        name VARCHAR(100) NOT NULL,
+                        email VARCHAR(255) UNIQUE,
+                        phone VARCHAR(30) NULL,
+                        is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
+                        PRIMARY KEY (person_id)
 ) ENGINE=InnoDB;
 
 -- Stores details specific to people who are horse owners.
@@ -46,12 +47,13 @@ CREATE TABLE Student (
 -- Stores horses. bookable indicates whether a horse can
 -- be booked directly through the system.
 CREATE TABLE Horse (
-horse_id INT NOT NULL AUTO_INCREMENT,
-name VARCHAR(50) NOT NULL,
-age INT NULL,
-bookable BOOLEAN NOT NULL,
+                       horse_id INT NOT NULL AUTO_INCREMENT,
+                       name VARCHAR(50) NOT NULL,
+                       age INT NULL,
+                       bookable BOOLEAN NOT NULL,
+                       is_active BOOLEAN NOT NULL DEFAULT TRUE,
 
-PRIMARY KEY (horse_id)
+                       PRIMARY KEY (horse_id)
 ) ENGINE=InnoDB;
 
 -- Stores booking requirements specific to full-size horses.
