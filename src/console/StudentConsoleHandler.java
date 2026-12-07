@@ -99,7 +99,7 @@ public class StudentConsoleHandler {
                     continue;
                 }
 
-                if (databaseService.deleteStudent(studentId)) {
+                if (databaseService.deactivateStudent(studentId)) {
                     System.out.println("Eleven " + current[0] + " har tagits bort!");
                 } else {
                     printer.printError("Kunde inte ta bort eleven.");

@@ -15,16 +15,7 @@ public class HorseDatabaseService {
         this.conn = conn;
     }
 
-    public ArrayList<Horse> getAllHorses() throws SQLException {
-        // Combines ponies and full-size horses into one list.
-        ArrayList<Horse> allHorses = new ArrayList<>();
-        allHorses.addAll(getAllPonies());
-        allHorses.addAll(getAllFullSizeHorses());
-
-        return allHorses;
-    }
-
-    public ArrayList<Pony> getAllPonies() throws SQLException {
+    /* public ArrayList<Pony> getAllPonies() throws SQLException {
 
         // Creates list to be filled and returned.
         ArrayList<Pony> ponyList = new ArrayList<>();
@@ -155,7 +146,7 @@ public class HorseDatabaseService {
         }
 
         return fullSizeHorseList;
-    }
+    } */
 
     // Inserts a new full-size horse into Horse and FullSizeHorse inside a single transaction.
     public int addFullSizeHorse(String name, Integer age, boolean bookable, int minimumRiderAge) throws SQLException {
@@ -262,43 +253,18 @@ public class HorseDatabaseService {
         }
     }
 
-    // Deletes a horse from the database. Throws SQLIntegrityConstraintViolationException if linked to bookings.
-    public boolean deleteHorse(int horseId) throws SQLException {
-        String deletePonySql = "DELETE FROM Pony WHERE horse_id = ?";
-        String deleteFullSizeSql = "DELETE FROM FullSizeHorse WHERE horse_id = ?";
-        String deleteOwnershipSql = "DELETE FROM HorseOwnership WHERE horse_id = ?";
-        String deleteHorseSql = "DELETE FROM Horse WHERE horse_id = ?";
+    // Sets the horse's is_active flag to FALSE instead of deleting the row.
+    public boolean deactivateHorse(int horseId) throws SQLException {
+        String sql = """
+            UPDATE Horse
+            SET is_active = FALSE
+            WHERE horse_id = ?
+              AND is_active = TRUE
+            """;
 
-        boolean originalAutoCommit = conn.getAutoCommit();
-        conn.setAutoCommit(false);
-
-        try {
-            try (PreparedStatement stmt = conn.prepareStatement(deletePonySql)) {
-                stmt.setInt(1, horseId);
-                stmt.executeUpdate();
-            }
-            try (PreparedStatement stmt = conn.prepareStatement(deleteFullSizeSql)) {
-                stmt.setInt(1, horseId);
-                stmt.executeUpdate();
-            }
-            try (PreparedStatement stmt = conn.prepareStatement(deleteOwnershipSql)) {
-                stmt.setInt(1, horseId);
-                stmt.executeUpdate();
-            }
-
-            int rowsAffected;
-            try (PreparedStatement stmt = conn.prepareStatement(deleteHorseSql)) {
-                stmt.setInt(1, horseId);
-                rowsAffected = stmt.executeUpdate();
-            }
-
-            conn.commit();
-            return rowsAffected > 0;
-        } catch (SQLException e) {
-            conn.rollback();
-            throw e;
-        } finally {
-            conn.setAutoCommit(originalAutoCommit);
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, horseId);
+            return stmt.executeUpdate() > 0;
         }
     }
 
@@ -318,6 +284,7 @@ public class HorseDatabaseService {
             LEFT JOIN Pony p ON h.horse_id = p.horse_id
             LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
             WHERE h.name LIKE ?
+            AND h.is_active = TRUE
             ORDER BY h.name, h.horse_id
             """;
 
@@ -353,6 +320,7 @@ public class HorseDatabaseService {
                 FROM Horse h
                 LEFT JOIN Pony p ON h.horse_id = p.horse_id
                 LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
+                WHERE h.is_active = TRUE
                 ORDER BY h.horse_id ASC
                 LIMIT ? OFFSET ?
                 """;
@@ -399,6 +367,7 @@ public class HorseDatabaseService {
                 LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
                 LEFT JOIN Pony p ON h.horse_id = p.horse_id
                 WHERE h.horse_id = ?
+                AND h.is_active = TRUE
                 """;
 
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -420,37 +389,65 @@ public class HorseDatabaseService {
         return null;
     }
 
-    // Updates an existing horse's details and type-specific requirements inside a single transaction.
-    public boolean updateHorse(int horseId, String name, Integer age, boolean bookable,
-                               String horseType, Integer minimumRiderAge, Double minimumRiderLength) throws SQLException {
+    // Updates an active horse's details and type-specific requirements inside a single transaction.
+    public boolean updateHorse(
+            int horseId,
+            String name,
+            Integer age,
+            boolean bookable,
+            String horseType,
+            Integer minimumRiderAge,
+            Double minimumRiderLength) throws SQLException {
+
+        String checkActiveHorseSql = """
+            SELECT 1
+            FROM Horse
+            WHERE horse_id = ?
+              AND is_active = TRUE
+            FOR UPDATE
+            """;
+
         String updateHorseSql = """
-                UPDATE Horse
-                SET name = ?,
-                    age = ?,
-                    bookable = ?
-                WHERE horse_id = ?
-                """;
+            UPDATE Horse
+            SET name = ?,
+                age = ?,
+                bookable = ?
+            WHERE horse_id = ?
+              AND is_active = TRUE
+            """;
 
         String updateFullSizeSql = """
-                UPDATE FullSizeHorse
-                SET minimum_rider_age = ?
-                WHERE horse_id = ?
-                """;
+            UPDATE FullSizeHorse
+            SET minimum_rider_age = ?
+            WHERE horse_id = ?
+            """;
 
         String updatePonySql = """
-                UPDATE Pony
-                SET minimum_rider_length = ?
-                WHERE horse_id = ?
-                """;
+            UPDATE Pony
+            SET minimum_rider_length = ?
+            WHERE horse_id = ?
+            """;
 
         boolean originalAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
 
         try {
-            int rowsAffected;
+            // Check that the horse exists and is active.
+            try (PreparedStatement checkStmt =
+                         conn.prepareStatement(checkActiveHorseSql)) {
+                checkStmt.setInt(1, horseId);
 
-            // Step 1: Update shared horse information in Horse.
-            try (PreparedStatement horseStmt = conn.prepareStatement(updateHorseSql)) {
+                try (ResultSet rs = checkStmt.executeQuery()) {
+                    if (!rs.next()) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+            }
+
+            // Update shared horse information in Horse.
+            try (PreparedStatement horseStmt =
+                         conn.prepareStatement(updateHorseSql)) {
                 horseStmt.setString(1, name);
 
                 if (age != null) {
@@ -461,40 +458,46 @@ public class HorseDatabaseService {
 
                 horseStmt.setBoolean(3, bookable);
                 horseStmt.setInt(4, horseId);
-                rowsAffected = horseStmt.executeUpdate();
+                horseStmt.executeUpdate();
             }
 
-            // Step 2: Update type-specific fields in FullSizeHorse or Pony.
+            // Update type-specific fields in FullSizeHorse or Pony.
             if ("FULLSIZE".equals(horseType)) {
-                try (PreparedStatement fshStmt = conn.prepareStatement(updateFullSizeSql)) {
+                try (PreparedStatement fshStmt =
+                             conn.prepareStatement(updateFullSizeSql)) {
                     if (minimumRiderAge != null) {
                         fshStmt.setInt(1, minimumRiderAge);
                     } else {
                         fshStmt.setNull(1, java.sql.Types.INTEGER);
                     }
+
                     fshStmt.setInt(2, horseId);
                     fshStmt.executeUpdate();
                 }
             } else if ("PONY".equals(horseType)) {
-                try (PreparedStatement ponyStmt = conn.prepareStatement(updatePonySql)) {
+                try (PreparedStatement ponyStmt =
+                             conn.prepareStatement(updatePonySql)) {
                     if (minimumRiderLength != null) {
                         ponyStmt.setDouble(1, minimumRiderLength);
                     } else {
                         ponyStmt.setNull(1, java.sql.Types.DECIMAL);
                     }
+
                     ponyStmt.setInt(2, horseId);
                     ponyStmt.executeUpdate();
                 }
             }
 
             conn.commit();
-            return rowsAffected > 0;
+            return true;
 
         } catch (SQLException e) {
             conn.rollback();
             throw e;
+
         } finally {
             conn.setAutoCommit(originalAutoCommit);
         }
     }
+
 }

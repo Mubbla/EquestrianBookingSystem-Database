@@ -25,6 +25,7 @@ public class StudentDatabaseService {
             FROM Student s
             JOIN Person p ON p.person_id = s.person_id
             WHERE p.name LIKE ?
+            AND p.is_active = TRUE
             ORDER BY p.name, s.person_id
             """;
 
@@ -117,7 +118,8 @@ public class StudentDatabaseService {
         }
     }
 
-    // Fetches current details for a specific student so existing values can be displayed before updating.
+    // Fetches current details for a specific student
+    // so existing values can be displayed before updating.
     public String[] getStudentDetails(int personId) throws SQLException {
         String sql = """
                 SELECT
@@ -130,6 +132,7 @@ public class StudentDatabaseService {
                 JOIN Student s
                     ON p.person_id = s.person_id
                 WHERE p.person_id = ?
+                AND p.is_active = TRUE
                 """;
 
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
@@ -149,32 +152,60 @@ public class StudentDatabaseService {
         }
         return null;
     }
+    // Updates an active student's personal details and rider measurements inside a single transaction.
+    public boolean updateStudent(
+            int personId,
+            String name,
+            String email,
+            String phone,
+            Double riderLength,
+            Integer riderAge) throws SQLException {
 
-    // Updates an existing student's personal details and rider measurements inside a single transaction.
-    public boolean updateStudent(int personId, String name, String email, String phone, Double riderLength, Integer riderAge) throws SQLException {
+        String checkActiveStudentSql = """
+            SELECT 1
+            FROM Person p
+            JOIN Student s ON s.person_id = p.person_id
+            WHERE p.person_id = ?
+              AND p.is_active = TRUE
+            FOR UPDATE
+            """;
+
         String updatePersonSql = """
-                UPDATE Person
-                SET name = ?,
-                    email = ?,
-                    phone = ?
-                WHERE person_id = ?
-                """;
+            UPDATE Person
+            SET name = ?,
+                email = ?,
+                phone = ?
+            WHERE person_id = ?
+              AND is_active = TRUE
+            """;
 
         String updateStudentSql = """
-                UPDATE Student
-                SET rider_length = ?,
-                    rider_age = ?
-                WHERE person_id = ?
-                """;
+            UPDATE Student
+            SET rider_length = ?,
+                rider_age = ?
+            WHERE person_id = ?
+            """;
 
         boolean originalAutoCommit = conn.getAutoCommit();
         conn.setAutoCommit(false);
 
         try {
-            int rowsAffected;
+            // Check that the selected person is active and has a student role.
+            try (PreparedStatement checkStmt =
+                         conn.prepareStatement(checkActiveStudentSql)) {
+                checkStmt.setInt(1, personId);
 
-            // Step 1: Update shared personal information in Person.
-            try (PreparedStatement personStmt = conn.prepareStatement(updatePersonSql)) {
+                try (ResultSet rs = checkStmt.executeQuery()) {
+                    if (!rs.next()) {
+                        conn.rollback();
+                        return false;
+                    }
+                }
+            }
+
+            // Update shared personal information in Person.
+            try (PreparedStatement personStmt =
+                         conn.prepareStatement(updatePersonSql)) {
                 personStmt.setString(1, name);
 
                 if (email != null && !email.isBlank()) {
@@ -190,11 +221,12 @@ public class StudentDatabaseService {
                 }
 
                 personStmt.setInt(4, personId);
-                rowsAffected = personStmt.executeUpdate();
+                personStmt.executeUpdate();
             }
 
-            // Step 2: Update student-specific fields in Student.
-            try (PreparedStatement studentStmt = conn.prepareStatement(updateStudentSql)) {
+            // Update student-specific fields in Student.
+            try (PreparedStatement studentStmt =
+                         conn.prepareStatement(updateStudentSql)) {
                 if (riderLength != null) {
                     studentStmt.setDouble(1, riderLength);
                 } else {
@@ -212,46 +244,29 @@ public class StudentDatabaseService {
             }
 
             conn.commit();
-            return rowsAffected > 0;
+            return true;
 
         } catch (SQLException e) {
             conn.rollback();
             throw e;
+
         } finally {
             conn.setAutoCommit(originalAutoCommit);
         }
     }
 
-    // Deletes a student. If the person is also registered as an owner, only the student role is removed;
-    // otherwise the person record is deleted (cascading to Student).
-    public boolean deleteStudent(int personId) throws SQLException {
-        String checkOwnerSql = """
-                SELECT 1
-                FROM Owner
-                WHERE person_id = ?
-                """;
+    // Deactivates a person without deleting the record.
+    public boolean deactivateStudent(int personId) throws SQLException {
+        String sql = """
+            UPDATE Person
+            SET is_active = FALSE
+            WHERE person_id = ?
+              AND is_active = TRUE
+            """;
 
-        boolean isAlsoOwner = false;
-        try (PreparedStatement checkStmt = conn.prepareStatement(checkOwnerSql)) {
-            checkStmt.setInt(1, personId);
-            try (ResultSet rs = checkStmt.executeQuery()) {
-                isAlsoOwner = rs.next();
-            }
-        }
-
-        String deleteSql = isAlsoOwner
-                ? """
-                  DELETE FROM Student
-                  WHERE person_id = ?
-                  """
-                : """
-                  DELETE FROM Person
-                  WHERE person_id = ?
-                  """;
-
-        try (PreparedStatement deleteStmt = conn.prepareStatement(deleteSql)) {
-            deleteStmt.setInt(1, personId);
-            return deleteStmt.executeUpdate() > 0;
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setInt(1, personId);
+            return stmt.executeUpdate() > 0;
         }
     }
 
