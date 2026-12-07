@@ -1,5 +1,5 @@
 package console;// ConsoleUI.java
-import database.DatabaseService;
+import database.*;
 
 import java.util.Scanner;
 import java.sql.SQLException;
@@ -12,13 +12,15 @@ public class ConsoleUI {
     private StudentConsoleHandler studentHandler;
     private BookingConsoleHandler bookingHandler;
 
-    public ConsoleUI(DatabaseService databaseService) {
+    public ConsoleUI(HorseDatabaseService horseDatabaseService,
+                     StudentDatabaseService studentDatabaseService,
+                     BookingDatabaseService bookingDatabaseService) {
         Scanner scanner = new Scanner(System.in);
         this.printer = new ConsolePrinter();
         this.validator = new InputValidator(scanner, printer);
-        this.horseHandler = new HorseConsoleHandler(databaseService, validator, printer);
-        this.studentHandler = new StudentConsoleHandler(databaseService, validator, printer);
-        this.bookingHandler = new BookingConsoleHandler(databaseService, validator, studentHandler, horseHandler, printer);
+        this.horseHandler = new HorseConsoleHandler(horseDatabaseService, validator, printer);
+        this.studentHandler = new StudentConsoleHandler(studentDatabaseService, validator, printer);
+        this.bookingHandler = new BookingConsoleHandler(bookingDatabaseService, validator, studentHandler, horseHandler, printer);
     }
 
     public void start() throws SQLException {

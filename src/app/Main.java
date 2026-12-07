@@ -1,8 +1,7 @@
 package app;
 
 import console.ConsoleUI;
-import database.DatabaseConnection;
-import database.DatabaseService;
+import database.*;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -13,8 +12,18 @@ public class Main {
 
         // Open database connection
         try (Connection connection = DatabaseConnection.getConnection()) {
-            DatabaseService databaseService = new DatabaseService(connection);
-            ConsoleUI consoleUI = new ConsoleUI(databaseService);
+            HorseDatabaseService horseDatabaseService =
+                    new HorseDatabaseService(connection);
+            StudentDatabaseService studentDatabaseService =
+                    new StudentDatabaseService(connection);
+            BookingDatabaseService bookingDatabaseService =
+                    new BookingDatabaseService(connection);
+
+            ConsoleUI consoleUI = new ConsoleUI(
+                    horseDatabaseService,
+                    studentDatabaseService,
+                    bookingDatabaseService
+            );
             consoleUI.start();
         } catch (SQLException e) {
             System.out.println("Databasanslutningen misslyckades: " + e.getMessage());

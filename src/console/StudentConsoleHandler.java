@@ -1,16 +1,16 @@
 package console;// StudentConsoleHandler.java
-import database.DatabaseService;
+import database.StudentDatabaseService;
 
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
 
 public class StudentConsoleHandler {
 
-    private DatabaseService databaseService;
+    private StudentDatabaseService databaseService;
     private InputValidator validator;
     private ConsolePrinter printer;
 
-    public StudentConsoleHandler(DatabaseService databaseService, InputValidator validator, ConsolePrinter printer) {
+    public StudentConsoleHandler(StudentDatabaseService databaseService, InputValidator validator, ConsolePrinter printer) {
         this.databaseService = databaseService;
         this.validator = validator;
         this.printer = printer;

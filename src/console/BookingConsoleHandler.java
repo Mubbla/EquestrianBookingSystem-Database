@@ -1,5 +1,7 @@
-package console;// BookingConsoleHandler.java
-import database.DatabaseService;
+// BookingConsoleHandler.java
+package console;
+import database.BookingDatabaseService;
+import database.HorseDatabaseService;
 import model.Horse;
 
 import java.sql.SQLException;
@@ -7,16 +9,20 @@ import java.util.LinkedHashMap;
 
 public class BookingConsoleHandler {
 
-    private DatabaseService databaseService;
+    private BookingDatabaseService bookingDatabaseService;
     private InputValidator validator;
     private StudentConsoleHandler studentHandler;
     private HorseConsoleHandler horseHandler;
     private ConsolePrinter printer;
 
-    public BookingConsoleHandler(DatabaseService databaseService, InputValidator validator,
-                                 StudentConsoleHandler studentHandler, HorseConsoleHandler horseHandler,
-                                 ConsolePrinter printer) {
-        this.databaseService = databaseService;
+    public BookingConsoleHandler(
+            BookingDatabaseService bookingDatabaseService,
+            InputValidator validator,
+            StudentConsoleHandler studentHandler,
+            HorseConsoleHandler horseHandler,
+            ConsolePrinter printer) {
+
+        this.bookingDatabaseService = bookingDatabaseService;
         this.validator = validator;
         this.studentHandler = studentHandler;
         this.horseHandler = horseHandler;
@@ -43,7 +49,7 @@ public class BookingConsoleHandler {
                     }
 
                     try {
-                        databaseService.validateStudentAndHorse(studentId, horseId);
+                        bookingDatabaseService.validateStudentAndHorse(studentId, horseId);
                         break; // Student and horse are compatible; proceed to lesson selection
                     } catch (IllegalStateException e) {
                         printer.printError(e.getMessage() + " Välj en annan häst.");
@@ -61,7 +67,7 @@ public class BookingConsoleHandler {
             }
 
             try {
-                int bookingId = databaseService.createBooking(studentId, horseId, lessonId);
+                int bookingId = bookingDatabaseService.createBooking(studentId, horseId, lessonId);
                 System.out.println("Bokningen sparades! Boknings-id: " + bookingId);
             } catch (IllegalStateException e) {
                 printer.printError(e.getMessage());
@@ -80,7 +86,7 @@ public class BookingConsoleHandler {
         while (true) {
             try {
                 // Fetch all upcoming active bookings from the database.
-                LinkedHashMap<Integer, String> activeBookings = databaseService.findActiveBookings();
+                LinkedHashMap<Integer, String> activeBookings = bookingDatabaseService.findActiveBookings();
 
                 if (activeBookings.isEmpty()) {
                     printer.printError("Det finns inga aktiva bokningar att avboka.");
@@ -113,7 +119,7 @@ public class BookingConsoleHandler {
                 }
 
                 // Mark the booking as CANCELLED in the database.
-                if (databaseService.cancelBooking(bookingId)) {
+                if (bookingDatabaseService.cancelBooking(bookingId)) {
                     System.out.println("Avbokningen lyckades: " + activeBookings.get(bookingId));
                 } else {
                     printer.printError("Ingen aktiv bokning hittades med det id:t.");
@@ -126,16 +132,16 @@ public class BookingConsoleHandler {
         }
     }
 
-    public void listAllBookingRequirements() {
+    /*public void listAllBookingRequirements() {
         printer.printHeader("Bokningskrav");
         try {
-            for (Horse horse : databaseService.getAllHorses()) {
+            for (Horse horse : horseDatabaseService.getAllHorses()) {
                 printer.printBookingRequirement(horse);
             }
         } catch (SQLException e) {
             printer.printError("Kunde inte hämta bokningskrav: " + e.getMessage());
         }
-    }
+    }*/
 
     public Integer promptLessonId() throws SQLException {
         int pageSize = 10;
@@ -144,7 +150,7 @@ public class BookingConsoleHandler {
         while (true) {  // Outer loop (fetches new page from database)
             int offset = page * pageSize;
             LinkedHashMap<Integer, String> fetched =
-                    databaseService.findUpcomingLessons(pageSize + 1, offset);
+                    bookingDatabaseService.findUpcomingLessons(pageSize + 1, offset);
 
             if (fetched.isEmpty()) {
                 printer.printError("Det finns inga kommande lektioner att boka.");
