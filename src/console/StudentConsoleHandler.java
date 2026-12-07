@@ -79,7 +79,7 @@ public class StudentConsoleHandler {
 
     public void deleteStudentFromUserInput() {
 
-        printer.printHeader("Ta bort elev");
+        printer.printHeader("Avregistrera elev");
 
         while (true) {
             try {
@@ -100,7 +100,7 @@ public class StudentConsoleHandler {
                 }
 
                 if (databaseService.deactivateStudent(studentId)) {
-                    System.out.println("Eleven " + current[0] + " har tagits bort!");
+                    System.out.println("Personen " + current[0] + " har avregistrerats.");
                 } else {
                     printer.printError("Kunde inte ta bort eleven.");
                 }
@@ -117,19 +117,23 @@ public class StudentConsoleHandler {
     public Integer promptStudentId() throws SQLException {
         while (true) {
             String studentName = validator.enterNameOrCancel("Ange elevens namn");
-            if (studentName == null) return null;
+            if (studentName == null) return null; // Return to the main menu if the user enters 0.
 
             LinkedHashMap<Integer, String> students =
                     databaseService.findStudentsByName(studentName);
 
             if (students.isEmpty()) {
                 printer.printError("Ingen elev hittades med namnet \"" + studentName + "\".");
-                continue; // Ask for student name again.
+                continue;
             }
 
-            return validator.selectOptionId(students, "Välj elevens id:");
+            Integer selectedId =
+                    validator.selectOptionId(students, "Välj elevens id:");
+
+            if (selectedId == null) return null; // 0 cancels the current workflow.
+
+            return selectedId;
         }
     }
-
 
 }

@@ -114,28 +114,32 @@ public class HorseConsoleHandler {
     }
 
     public void deleteHorse() {
-        printer.printHeader("Ta bort häst");
+        printer.printHeader("Avregistrera häst");
 
         while (true) {
             try {
                 Integer horseId = promptHorseId();
-                if (horseId == null) return; // Return to main menu if input is 0
+                if (horseId == null) return; // Return to the main menu if the user enters 0.
 
-                System.out.print("Tryck Enter för att ta bort hästen (0 för att avbryta): ");
-                String confirm = validator.readLine();
+                System.out.print("Tryck Enter för att avregistrera hästen (0 för att avbryta): ");
+                String confirm = validator.readLine().trim();
+
                 if (confirm.equals("0")) {
-                    System.out.println("Borttagning avbruten.");
+                    System.out.println("Avregistrering avbruten.");
+                    return;
+                }
+
+                if (!confirm.isEmpty()) {
+                    printer.printError("Tryck Enter för att bekräfta eller 0 för att avbryta.");
                     continue;
                 }
 
                 if (databaseService.deactivateHorse(horseId)) {
-                    System.out.println("Hästen har tagits bort!");
+                    System.out.println("Hästen har avregistrerats.");
                 } else {
-                    printer.printError("Kunde inte ta bort hästen.");
+                    printer.printError("Hästen hittades inte eller är redan avregistrerad.");
                 }
 
-            } catch (java.sql.SQLIntegrityConstraintViolationException e) {
-                printer.printError("Hästen kan inte tas bort eftersom det finns bokningar kopplade till hästen.");
             } catch (SQLException e) {
                 printer.printError("Ett databasfel uppstod: " + e.getMessage());
                 return;
@@ -190,17 +194,22 @@ public class HorseConsoleHandler {
     public Integer promptHorseId() throws SQLException {
         while (true) {
             String horseName = validator.enterNameOrCancel("Ange hästens namn");
-            if (horseName == null) return null;
+            if (horseName == null) return null; // Return to the main menu if the user enters 0.
 
             LinkedHashMap<Integer, String> horses =
                     databaseService.findHorsesByName(horseName);
 
             if (horses.isEmpty()) {
                 printer.printError("Ingen häst hittades med namnet \"" + horseName + "\".");
-                continue; // Ask for horse name again.
+                continue;
             }
 
-            return validator.selectOptionId(horses, "Välj hästens id");
+            Integer selectedId =
+                    validator.selectOptionId(horses, "Välj hästens id");
+
+            if (selectedId == null) return null; // 0 cancels the current workflow.
+
+            return selectedId;
         }
     }
 

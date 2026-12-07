@@ -108,22 +108,28 @@ public class InputValidator {
             String input = scanner.nextLine().trim();
 
             if (input.isEmpty()) {
-                continue; // Ignore empty input
+                continue;
             }
 
+            // At the first prompt, use 0 to cancel.
             if (input.equals("0")) {
-                return null; // Signalera avbrott
+                return null;
             }
 
             if (input.matches("[A-Za-zÅÄÖåäö ]+")) {
                 return input;
             }
 
-            printer.printError("Skriv in ett giltigt namn (endast bokstäver och mellanslag) eller 0 för att avbryta.");
+            printer.printError(
+                    "Skriv in ett giltigt namn, B eller 0 för att avbryta."
+            );
         }
     }
 
-    public Integer selectOptionId(LinkedHashMap<Integer, String> options, String prompt) {
+    public Integer selectOptionId(
+            LinkedHashMap<Integer, String> options,
+            String prompt) {
+
         if (options.size() == 1) {
             int id = options.keySet().iterator().next();
             System.out.println("Valt: " + options.get(id));
@@ -134,21 +140,26 @@ public class InputValidator {
                 System.out.println("[" + id + "] " + label));
 
         while (true) {
-            System.out.println(prompt + " (0 för att avbryta): ");
+            System.out.print(prompt + " (0 för att avbryta): ");
             String input = scanner.nextLine().trim();
+
             if (input.equals("0")) {
                 return null;
             }
-            try{
+
+            try {
                 int selectedId = Integer.parseInt(input);
                 if (options.containsKey(selectedId)) {
                     return selectedId;
                 }
-            } catch (NumberFormatException e) { }
+            } catch (NumberFormatException ignored) {
+                // Show the validation message below.
+            }
 
-            printer.printError("Välj ett id från listan. (0 för att avbryta)");
+            printer.printError("Välj ett id från listan, 0 för att avbryta.");
         }
     }
+
     // Reads optional text input; returns null if left blank.
     public String enterOptionalText(String prompt) {
         System.out.print(prompt + " ");
