@@ -1,16 +1,16 @@
 package console;// HorseConsoleHandler.java
-import database.DatabaseService;
+import database.HorseDatabaseService;
 
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
 
 public class HorseConsoleHandler {
 
-    private DatabaseService databaseService;
+    private HorseDatabaseService databaseService;
     private InputValidator validator;
     private ConsolePrinter printer;
 
-    public HorseConsoleHandler(DatabaseService databaseService,
+    public HorseConsoleHandler(HorseDatabaseService databaseService,
     InputValidator validator, ConsolePrinter printer) {
         this.databaseService = databaseService;
         this.validator = validator;

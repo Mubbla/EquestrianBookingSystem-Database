@@ -46,7 +46,7 @@ INSERT INTO Student (person_id, rider_length, rider_age) VALUES
 
 INSERT INTO Horse (horse_id, name, age, bookable) VALUES
 (1,  'Luna',    12, TRUE),
-(2,  'Blixt',    9, TRUE),
+(2,  'Blixten',    9, TRUE),
 (3,  'Freja',   14, FALSE),
 (4,  'Max',     11, FALSE),
 (5,  'Storm',    8, TRUE),   -- Stor ridskolehäst
