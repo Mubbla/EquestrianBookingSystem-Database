@@ -48,14 +48,14 @@ ORDER BY l.starts_at DESC, b.status ASC;
 
 -- Inserts test row to be deleted.
 INSERT INTO Lesson (lesson_id, starts_at, ends_at, capacity) VALUES
-(4, '2026-11-28 14:00', '2026-11-28 15:00', 4);
+(99, '2026-11-28 14:00', '2026-11-28 15:00', 4);
 -- Deletes lesson 4 only if it has no booking history.
 DELETE FROM Lesson
-WHERE lesson_id = 4
+WHERE lesson_id = 99
   AND NOT EXISTS (
       SELECT 1
       FROM Booking b
-      WHERE b.lesson_id = 4
+      WHERE b.lesson_id = 99
   );
 
 -- Creates a view with upcoming bookings
@@ -68,12 +68,12 @@ WHERE b.status = 'BOOKED'
 AND l.starts_at > NOW();
 
 
-
-
-
-
-
-
+-- Queries the view to find upcoming active bookings
+-- for a specific horse.
+SELECT *
+FROM UpcomingBookings
+WHERE horse_id = 1
+ORDER BY starts_at ASC;
 
 /****************************************************/
 
