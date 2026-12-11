@@ -1,187 +1,107 @@
 # Equestrian Booking System
 
-## Project Idea
-A system for managing information about horses and handling bookings at a riding club.
-The domain is intentionally small and focused, to keep the project within a realistic
-scope while still demonstrating object‑oriented programming principles.
-The project is built around an object-oriented hierarchy where Horse acts
-as the abstract base class. Specific horse types (FullSizeHorse, Pony, PrivateHorse)
-extend this class and override behaviour where needed.
+## Overview
 
-## Abstract Super Class — Horse
-Horse is abstract because it represents a general concept, not a concrete horse instance.
-Every horse in the system must belong to a specific subtype, and each subclass provides 
-its own implementation of:
+A Java console application for a riding school (*Ridsällskapet Bettet*), backed by a MySQL 8.4 relational database. The database persists data between application runs and manages people (students and horse owners), horses, lessons, and bookings.
 
-getDetails()
-getBookingRequirement()
-getType()
+The system allows staff/users to list, register, update, and deactivate horses and students; browse upcoming lessons with remaining capacity; create bookings with automated rider-eligibility validation; and cancel active bookings while preserving historical records.
 
-This prevents invalid objects from being created and supports polymorphism.
+## Technology Stack
 
-Common fields:
-name
-age
-isAvailable
+- **Java 17** or later
+- **Maven** (dependency management)
+- **MySQL 8.4** (running via Docker Compose)
+- **MySQL Connector/J** (JDBC driver declared in `pom.xml`)
+- **DBeaver** (optional, for inspecting the database and running SQL scripts)
 
-Common methods (abstract):
-getDetails()
-getType()
-getBookingRequirement()
+## 1. Start the Database
 
-## Subclasses and Inheritance
-All horse types in the system inherit from the base class Horse using extends.
-Each subclass overrides specific behavior to implement its own booking rules 
-and display logic and (when applicable) booking rules. This allows the program 
-to use polymorphism: all horses are handled through the base type (Horse), while
-the correct subclass implementation is chosen at runtime.
+Create a local `.env` file in the project root (ignored by Git via `.gitignore`) and define the four environment variables required by `compose.yaml`:
 
-### FullSizeHorse
-- Extends: Horse
-- Implements: Bookable
-- Overrides: getDetails(), getBookingRequirement(), getType()
-- Adds: minimum rider age requirement
-- Booking logic: rider must meet age requirement
+```dotenv
+MYSQL_ROOT_PASSWORD=choose-a-local-root-password
+MYSQL_DATABASE=EquestrianBookingSystem
+MYSQL_USER=horseapp
+MYSQL_PASSWORD=choose-a-local-app-password
+```
 
-### Pony
-- Extends: Horse
-- Implements: Bookable
-- Overrides: getDetails(), getBookingRequirement(), getType()
-- Adds: minimum rider height requirement
-- Booking logic: rider must meet height requirement
+Start the MySQL container in detached mode from the project root:
 
-### PrivateHorse
-- Extends: Horse
-- Does not implement Bookable
-- Overrides: getDetails(), getBookingRequirement(), getType()
-- Characteristics: privately owned, cannot be booked via the system
-- Adds: owner information + contactability
+```shell
+docker compose up -d
+docker compose ps
+```
 
-## Interface
-- Name: Bookable  
-- Methods:
-  * book(String requirement)
-  * cancelBooking()
+Wait until the `mysql` service reports `(healthy)`. The container exposes MySQL port `3306` on local port `3320` (`127.0.0.1:3320`).
 
-- Implemented by:
-  * FullSizeHorse
-  * Pony
+## 2. Create Schema and Seed Test Data
 
-BookingHandler uses the interface polymorphically, allowing
-any Bookable horse to be booked through the same method
+Connect to the MySQL instance in DBeaver (or via the MySQL CLI) using host `127.0.0.1`, port `3320`, and the `MYSQL_USER` / `MYSQL_PASSWORD` credentials from `.env`. Execute the scripts in order:
 
-## Menu (Console program)
-The interactive menu allows the user to manage the horse collection and booking system.
+1. **`database-design/01_schema.sql`** — Drops and recreates `EquestrianBookingSystem` with all tables, constraints, and indexes.
+2. **`database-design/02_test_data.sql`** — Populates the database with realistic synthetic test data (people, students, owners, school/private horses, lessons, and historical/active bookings).
 
-1. Lista alla
-2. Lista alla bokningskrav
-3. Lägg till
-4. Ta bort
-5. Boka
-6. Avboka
-0. Avsluta
+> **Warning:** `01_schema.sql` begins with `DROP DATABASE IF EXISTS EquestrianBookingSystem;`. Re-running it resets the database and erases any changes made through the application.
 
-1. List all
-2. List all booking requirements
-3. Add new
-4. Delete
-5. Book 
-6. Cancel
-0. End program
+Additional reference files in `database-design/`:
+- **`database-design/03_queries.sql`** — Standalone demonstration queries covering CRUD, `LIKE` search, sorting/pagination, multi-table `JOIN`s, `GROUP BY` aggregation reports, and the `UpcomingBookings` view.
+- **`database-design/04_project_queries.sql`** — Reference documentation of all parameterized SQL queries executed by the Java JDBC services.
 
-The menu runs in a loop and cannot crash due to invalid input.
-The system relies entirely on Java’s standard libraries.
-User input is handled through java.util.Scanner, and the horse 
-collection is stored in an ArrayList from java.util.
+## 3. Run the Java Application
 
-## Possible Error Cases
-Concrete examples from this project:
+1. Open/import the project as a Maven project in IntelliJ IDEA.
+2. Open the Run Configuration for `app.Main` and configure the following environment variables (matching your `.env` values):
 
-- Trying to book a horse that is already booked
-- Trying to book a horse that does not meet rider requirements
-- Trying to delete a horse that does not exist
-- Trying to cancel a booking for a horse that is not booked
-- Incorrect input (letters instead of numbers, empty input, invalid menu choice)
+```text
+DB_URL=jdbc:mysql://127.0.0.1:3320/EquestrianBookingSystem
+DB_USER=horseapp
+DB_PASSWORD=<the MYSQL_PASSWORD value>
+```
 
-All of these are handled through validation and controlled loops.
+3. Run `app.Main`. `DatabaseConnection` reads these variables via `System.getenv(...)` and will throw a clear error if any variable is missing.
 
-## Domain Model
-Horses are created programmatically at startup and stored in an ArrayList<Horse>.
-The user interacts with the system through:
+## Stop and Restart
 
-listing horses
-listing booking requirements
-adding horses
-deleting horses
-booking
-canceling bookings
+Stop the container without losing database data (persisted in the named Docker volume `mysql_data`):
 
-The system interacts with horses through the base type, while the correct subclass
-implementation is chosen at runtime.
+```shell
+docker compose stop
+```
 
-## Rationale
-This project structure was chosen to keep the domain clear, realistic,
-and easy to extend. The class hierarchy reflects real differences between
-horse types, while the Bookable interface ensures that only appropriate
-horses can be booked. Responsibilities are separated so that
+Restart the database later with:
 
-- the UI (ConsoleUI) handles user interaction and all printed output
-- BookingHandler manages horse storage and booking logic
-- horse classes contain domain rules
+```shell
+docker compose up -d
+```
 
-The Person class is included to represent the owner of a PrivateHorse, making 
-the domain model more realistic and allowing ownership details to be handled 
-cleanly within the object structure.
+## Documentation
 
-This design also ensures that new horse types, booking rules, or menu
-actions can be added without modifying existing classes, which makes
-the system easy to maintain and extend over time.
+Additional documentation and design artifacts are located in the `docs/` directory:
 
-As the project evolves, this section will be updated
-to explain design decisions and alternatives considered.
+- **`docs/database-diagram.png`** — EER diagram illustrating entities, ISA hierarchies, cardinalities, and keys.
+- **`docs/database-notes.md`** — Technical summary of the relational schema, constraints, and business rules.
+- **`docs/testing.md`** — Verified manual console test cases covering valid bookings, rule rejections, constraints, and cancellations.
+- **`docs/reflection.pdf`** — Reflection covering normalization (3NF), referential integrity (ensuring all foreign keys point to valid existing records), transactions, and SQL security.
 
-## Reflection
-During the development of this project, I made several design choices to
-keep the system structured, easy to understand, and easy to extend.
-I separated responsibilities between classes so that each class has one clear purpose:
-the UI handles interaction, the horse classes contain domain rules, and the booking
-logic is isolated in BookingHandler. This makes the code easier to maintain and prevents
-changes in one part of the program from affecting others.
+## Project Structure
 
-### Design decision 1: Person class
-One design decision I made during the project was changing the owner field from a simple
-string into a dedicated Person class. Initially, a string was enough to display the owner’s 
-name, but it quickly became clear that this approach would limit the system as it grows.
-By introducing a Person class, ownership becomes a real part of the domain model instead
-of just text.
-
-This change makes the system more flexible and future‑proof.
-If I later want to add more information about people — such as phone numbers, roles,
-contact preferences, or even different categories of users — I can do so without rewriting
-existing code. If I had kept the owner as a string, every new feature involving people 
-would require structural changes and duplicated logic.
-
-Switching to a Person class therefore improves maintainability, supports extension, and
-keeps the domain model realistic. It also demonstrates the value of object‑oriented 
-thinking: representing real‑world concepts as objects makes the system easier to evolve
-over time.
-
-### Design decision 2: BookingHandler class
-One important design choice in this project was separating the booking logic into a 
-dedicated BookingHandler class instead of placing it inside the menu or the horse classes.
-At first, it might seem simpler to let the menu handle bookings directly, but this quickly 
-leads to duplicated code, unclear responsibilities, and a menu class that becomes difficult
-to maintain.
-
-By introducing a booking manager, all booking‑related rules are kept in one place.
-This makes the system easier to understand and prevents the UI from mixing interaction logic
-with domain logic. It also means that the horse classes only contain information and rules that
-belong to the horses themselves, while BookingHandler focuses on how bookings are processed.
-
-This design choice improves flexibility: if booking rules change or new booking types are added,
-they can be implemented inside BookingHandler without rewriting the menu or the horse classes.
-It also makes the program more robust, because the booking flow is centralized and easier to 
-validate and test.
-
-
-
+```text
+database-design/
+  01_schema.sql            DDL script for database, tables, keys, and constraints
+  02_test_data.sql         Synthetic test data for initial setup
+  03_queries.sql           Demonstration queries (CRUD, search, reports, view)
+  04_project_queries.sql   Reference of parameterized queries used in Java
+docs/
+  database-diagram.png     EER diagram
+  database-notes.md        Technical summary of schema and business rules
+  testing.md               Verified manual test cases
+  REFLECTION.md            Architectural reflection (Markdown source)
+  reflektion.pdf           Architectural reflection (PDF deliverable)
+src/
+  app/                     Application entry point (Main.java)
+  console/                 Console UI, menu handlers, input validation, and formatting
+  database/                JDBC connection and transactional database services
+  model/                   Domain classes (Horse, Pony, FullSizeHorse, PrivateHorse, Person)
+compose.yaml               Docker Compose configuration for MySQL 8.4
+pom.xml                    Maven build and MySQL Connector/J dependency
+```
