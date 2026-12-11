@@ -42,25 +42,22 @@ WHERE h.name LIKE ?
   AND h.is_active = TRUE
 ORDER BY h.name, h.horse_id;
 
--- Lists active horses with their type-specific booking requirements.
+-- Lists active horses with their type-specific booking requirements using the ActiveHorses view.
 -- LIMIT and OFFSET are supplied for pagination.
-SELECT h.horse_id,
-       h.name,
-       h.age,
-       CASE
-           WHEN p.horse_id IS NOT NULL
-               THEN CONCAT('Ponny, min. längd: ', p.minimum_rider_length, ' m')
-           WHEN fh.horse_id IS NOT NULL
-               THEN CONCAT('Stor häst, min. ålder: ', fh.minimum_rider_age, ' år')
-           ELSE 'Okänd typ'
-           END AS details,
-       CASE WHEN h.bookable THEN 'Bokningsbar' ELSE 'Ej bokningsbar' END AS bookable_status
-FROM Horse h
-         LEFT JOIN Pony p ON h.horse_id = p.horse_id
-         LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
-WHERE h.is_active = TRUE
-ORDER BY h.horse_id ASC
+SELECT
+    horse_id,
+    name,
+    age,
+    CASE horse_type
+        WHEN 'PONY' THEN CONCAT('Ponny, min. längd: ', minimum_rider_length, ' m')
+        WHEN 'FULLSIZE' THEN CONCAT('Stor häst, min. ålder: ', minimum_rider_age, ' år')
+        ELSE 'Okänd typ'
+        END AS details,
+    CASE WHEN bookable THEN 'Bokningsbar' ELSE 'Ej bokningsbar' END AS bookable_status
+FROM ActiveHorses
+ORDER BY horse_id ASC
     LIMIT ? OFFSET ?;
+
 
 -- Fetches the details of one active horse before it is updated.
 SELECT h.name,

@@ -15,138 +15,6 @@ public class HorseDatabaseService {
         this.conn = conn;
     }
 
-    /* public ArrayList<Pony> getAllPonies() throws SQLException {
-
-        // Creates list to be filled and returned.
-        ArrayList<Pony> ponyList = new ArrayList<>();
-
-        // The SQL.
-        // LEFT JOIN keeps every pony in the result,
-        // even when HorseOwnership has no matching row.
-        String sql = """            
-           SELECT h.horse_id,
-                  h.name,
-                  h.age,
-                  p.minimum_rider_length,
-                  ho.owner_id,
-                  person.name AS owner_name
-           FROM Horse h
-           JOIN Pony p ON h.horse_id = p.horse_id
-           -- Keeps horses without an ownership record in the result.
-           LEFT JOIN HorseOwnership ho ON h.horse_id = ho.horse_id
-           -- Adds owner details when the owner is registered.
-           LEFT JOIN Owner owner ON ho.owner_id = owner.person_id
-           -- Retrieves the name from the shared Person table.
-           LEFT JOIN Person person ON owner.person_id = person.person_id
-           ORDER BY h.horse_id
-            """;
-
-        // Prepares and executes the SQL query, then closes both resources automatically.
-        try (PreparedStatement pstmt = conn.prepareStatement(sql);
-             ResultSet rs = pstmt.executeQuery()) {
-
-            Pony currentPony = null;
-            int currentHorseId = -1;
-
-            while (rs.next()) {
-                int horseId = rs.getInt("horse_id");
-                String name = rs.getString("name");
-                int age = rs.getInt("age");
-
-                if (rs.wasNull()) {
-                    throw new SQLException("A horse is missing its age.");
-                }
-
-                double minimumRiderLength =
-                        rs.getDouble("minimum_rider_length");
-
-                // Creates the pony only the first time its ID appears.
-                if (horseId != currentHorseId) {
-                    currentPony = new Pony(name, age, minimumRiderLength);
-                    ponyList.add(currentPony);
-                    currentHorseId = horseId;
-                }
-                // A pony may have no owner, in which case owner_id is NULL.
-                int ownerId = rs.getInt("owner_id");
-                if (!rs.wasNull()) {
-                    currentPony.addOwnerId(ownerId);
-                }
-                // Adds the owner's name to the pony when an owner is present.
-                String ownerName = rs.getString("owner_name");
-                if (ownerName != null) {
-                    currentPony.addOwnerName(ownerName);
-                }
-            }
-        }
-
-        return ponyList;
-    }
-
-    public ArrayList<FullSizeHorse> getAllFullSizeHorses() throws SQLException {
-        // Creates a list to be filled and returned.
-        ArrayList<FullSizeHorse> fullSizeHorseList = new ArrayList<>();
-
-        // The SQL.
-        // LEFT JOIN keeps every full-size horse in the result,
-        // even when HorseOwnership has no matching row.
-        String sql = """
-            
-                SELECT h.horse_id,
-                   h.name,
-                   h.age,
-                   fh.minimum_rider_age,
-                   ho.owner_id,
-                   person.name AS owner_name
-            FROM Horse h
-            JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
-            -- Keeps horses without an ownership record in the result.
-            LEFT JOIN HorseOwnership ho ON h.horse_id = ho.horse_id
-            -- Adds owner details when the owner is registered.
-            LEFT JOIN Owner owner ON ho.owner_id = owner.person_id
-            -- Retrieves the name from the shared Person table.
-            LEFT JOIN Person person ON owner.person_id = person.person_id
-            ORDER BY h.horse_id
-            """;
-
-        try (PreparedStatement pstmt = conn.prepareStatement(sql);
-             ResultSet rs = pstmt.executeQuery()) {
-
-            FullSizeHorse currentHorse = null;
-            int currentHorseId = -1;
-
-            while (rs.next()) {
-                int horseId = rs.getInt("horse_id");
-                String name = rs.getString("name");
-                int age = rs.getInt("age");
-
-                if (rs.wasNull()) {
-                    throw new SQLException("A horse is missing its age.");
-                }
-
-                int minimumRiderAge = rs.getInt("minimum_rider_age");
-
-                // Creates the horse only the first time its ID appears.
-                if (horseId != currentHorseId) {
-                    currentHorse = new FullSizeHorse(name, age, minimumRiderAge);
-                    fullSizeHorseList.add(currentHorse);
-                    currentHorseId = horseId;
-                }
-
-                // A horse may have no owner, in which case owner_id is NULL.
-                int ownerId = rs.getInt("owner_id");
-                if (!rs.wasNull()) {
-                    currentHorse.addOwnerId(ownerId);
-                }
-                // Adds the owner's name to the pony when an owner is present.
-                String ownerName = rs.getString("owner_name");
-                if (ownerName != null) {
-                    currentHorse.addOwnerName(ownerName);
-                }
-            }
-        }
-
-        return fullSizeHorseList;
-    } */
 
     // Inserts a new full-size horse into Horse and FullSizeHorse inside a single transaction.
     public int addFullSizeHorse(String name, Integer age, boolean bookable, int minimumRiderAge) throws SQLException {
@@ -308,20 +176,17 @@ public class HorseDatabaseService {
     public LinkedHashMap<Integer, String> findHorsesPaginated(int limit, int offset) throws SQLException {
         String sql = """
                 SELECT
-                    h.horse_id,
-                    h.name,
-                    h.age,
-                    CASE
-                        WHEN p.horse_id IS NOT NULL THEN CONCAT('Ponny, min. längd: ', p.minimum_rider_length, ' m')
-                        WHEN fh.horse_id IS NOT NULL THEN CONCAT('Stor häst, min. ålder: ', fh.minimum_rider_age, ' år')
+                    horse_id,
+                    name,
+                    age,
+                    CASE horse_type
+                        WHEN 'PONY' THEN CONCAT('Ponny, min. längd: ', minimum_rider_length, ' m')
+                        WHEN 'FULLSIZE' THEN CONCAT('Stor häst, min. ålder: ', minimum_rider_age, ' år')
                         ELSE 'Okänd typ'
                     END AS details,
-                    CASE WHEN h.bookable THEN 'Bokningsbar' ELSE 'Ej bokningsbar' END AS bookable_status
-                FROM Horse h
-                LEFT JOIN Pony p ON h.horse_id = p.horse_id
-                LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
-                WHERE h.is_active = TRUE
-                ORDER BY h.horse_id ASC
+                    CASE WHEN bookable THEN 'Bokningsbar' ELSE 'Ej bokningsbar' END AS bookable_status
+                FROM ActiveHorses
+                ORDER BY horse_id ASC
                 LIMIT ? OFFSET ?
                 """;
 
@@ -346,6 +211,7 @@ public class HorseDatabaseService {
 
         return horses;
     }
+
 
     // Fetches current details for a specific horse so existing values can be displayed before updating.
     // Returns: [0]=name, [1]=age, [2]=bookable ("true"/"false"), [3]=type ("FULLSIZE"/"PONY"),

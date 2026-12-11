@@ -1,47 +1,45 @@
-## Verified Test Cases (Manual Console Testing)
+## Manual Console Testing Guide
 
-The following scenarios were executed in the console application against the seeded database (`02_test_data.sql`) to verify business rules, database constraints, and cancellation flows.
+After importing `01_schema.sql` and `02_test_data.sql` and starting `app.Main`, you can verify the database constraints and business rules using the test cases below.
 
 ### 1. Valid Bookings (Expected: Saved)
 
-- **Adult student on a full-size horse:**
-  - **Student:** Alva Lind (`person_id = 1`, age 18, length 1.68 m)
-  - **Horse:** Luna (`horse_id = 1`, `minimum_rider_age = 12`, `bookable = TRUE`)
-  - **Lesson:** Upcoming lesson (`lesson_id = 4`, `2026-12-12 10:45`)
-  - **Result:** Booking saved and assigned a generated `booking_id`.
+* **Adult student on a full-size horse**
+  * **Steps:** Select `[8] Boka lektion` -> enter `Alva` -> select `[1] Alva Lind` -> enter `Luna` -> select an upcoming lesson (e.g., `[4] 2026-12-12 10:45`).
+  * **Expected Result:** Booking succeeds (`Alva Lind`, age 18, meets Luna's `minimum_rider_age = 12`) and prints a generated `booking_id`.
 
-- **Young/short student on a small pony:**
-  - **Student:** Maja Nilsson (`person_id = 11`, age 8, length 1.28 m)
-  - **Horse:** Tindra (`horse_id = 8`, `minimum_rider_length = 1.20`, `bookable = TRUE`)
-  - **Lesson:** Upcoming lesson (`lesson_id = 4`, `2026-12-12 10:45`)
-  - **Result:** Booking saved and assigned a generated `booking_id`.
+* **Young/short student on a small pony**
+  * **Steps:** Select `[8] Boka lektion` -> enter `Maja` -> select `[11] Maja Nilsson` -> enter `Tindra` -> select an upcoming lesson (e.g., `[4] 2026-12-12 10:45`).
+  * **Expected Result:** Booking succeeds (`Maja Nilsson`, length 1.28 m, meets Tindra's `minimum_rider_length = 1.20`) and prints a generated `booking_id`.
 
 ### 2. Rejected Bookings (Expected: Blocked by Rules/Constraints)
 
-- **Privately owned horse (`bookable = FALSE`):**
-  - **Student:** Alva Lind (`person_id = 1`)
-  - **Horse:** Houdini (`horse_id = 3`) or Apollo (`horse_id = 9`), both with `bookable = FALSE`
-  - **Result:** Rejected during `validateStudentAndHorse` / `createBooking` because `h.bookable = TRUE` is not met; the console prompts the user to choose another horse.
+* **Privately owned horse (`bookable = FALSE`)**
+  * **Steps:** Select `[8] Boka lektion` -> select `[1] Alva Lind` -> enter `Houdini` (or `Apollo`).
+  * **Expected Result:** Immediately rejected by `validateStudentAndHorse` because `bookable = FALSE`. The console prints an error and asks for another horse.
 
-- **Rider too young for a full-size horse (`rider_age < minimum_rider_age`):**
-  - **Student:** Noah Ek (`person_id = 4`, age 10)
-  - **Horse:** Luna (`horse_id = 1`, `minimum_rider_age = 12`)
-  - **Result:** Rejected by the `FullSizeHorse` age check; the console displays an error message and prompts the user to select another horse.
+* **Rider too young for a full-size horse (`rider_age < minimum_rider_age`)**
+  * **Steps:** Select `[8] Boka lektion` -> enter `Noah` (`[4] Noah Ek`, age 10) -> enter `Luna` (`minimum_rider_age = 12`).
+  * **Expected Result:** Rejected by the age requirement check; prompts for another horse.
 
-- **Rider too short for a pony (`rider_length < minimum_rider_length`):**
-  - **Student:** Maja Nilsson (`person_id = 11`, length 1.28 m)
-  - **Horse:** Blixten (`horse_id = 2`, `minimum_rider_length = 1.30`)
-  - **Result:** Rejected by the `Pony` length check; the console displays an error message and prompts the user to select another horse.
+* **Rider too short for a pony (`rider_length < minimum_rider_length`)**
+  * **Steps:** Select `[8] Boka lektion` -> enter `Maja` (`[11] Maja Nilsson`, length 1.28 m) -> enter `Blixten` (`minimum_rider_length = 1.30`).
+  * **Expected Result:** Rejected by the length requirement check; prompts for another horse.
 
-- **Duplicate active booking for the same student or horse on the same lesson:**
-  - **Scenario:** Attempting to book Alva Lind (`person_id = 1`) with another bookable horse on a lesson she is already booked into (`lesson_id = 4`), or booking another student onto Luna (`horse_id = 1`) for that same lesson.
-  - **Result:** Blocked by the database `UNIQUE` constraints using `active_flag` (`uq_active_student_lesson` / `uq_active_horse_lesson`), caught as `SQLIntegrityConstraintViolationException`.
+* **Duplicate active booking on the same lesson (`active_flag` UNIQUE constraint)**
+  * **Steps:** After booking `[1] Alva Lind` on lesson `[4]`, try booking `[1] Alva Lind` again on lesson `[4]` with another eligible horse (e.g., `Bella`).
+  * **Expected Result:** Blocked by the database `UNIQUE` constraint (`uq_active_student_lesson`) and caught as `SQLIntegrityConstraintViolationException` (*"Eleven eller hästen är redan bokad på den lektionen."*).
 
-- **Lesson at maximum capacity (`capacity`):**
-  - **Scenario:** Filling all 4 available spots on `lesson_id = 4` (`capacity = 4`) and attempting to book a 5th eligible student and horse.
-  - **Result:** Rejected by the active booking count check (`COUNT(*) < l.capacity`) in `createBooking`.
+* **Lesson at maximum capacity (`capacity`)**
+  * **Steps:** Book 4 different eligible students and horses onto lesson `[4]` (`capacity = 4`), then attempt a 5th booking on the same lesson.
+  * **Expected Result:** Rejected by the `COUNT(*) < l.capacity` check in `createBooking()`.
 
 ### 3. Cancellation & Navigation Flow
 
-- **Cancelling an active booking:** Selecting an active booking ID from the displayed list updates its `status` to `CANCELLED` (setting `active_flag` to `NULL`), frees the lesson spot, student, and horse for rebooking, and prints confirmation with the cancelled booking's details.
-- **Aborting with `0`:** Entering `0` during student search, horse search, ID list selection, lesson pagination, or cancellation confirmation immediately aborts the action and returns to the main menu.
+* **Cancel an active booking and re-book**
+  * **Steps:** Select `[9] Avboka lektion` -> enter the `booking_id` of an active booking from the displayed list.
+  * **Expected Result:** Updates `Booking.status` to `CANCELLED` (setting `active_flag` to `NULL`), freeing the student, horse, and lesson spot so the same student/horse can be booked on that lesson again while keeping the cancelled row as history.
+
+* **Abort workflow with `0`**
+  * **Steps:** Enter `0` at any prompt (name search, ID selection, lesson pagination, or cancellation confirmation).
+  * **Expected Result:** Immediately cancels the current operation and returns to the main menu without modifying the database.

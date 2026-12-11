@@ -163,6 +163,32 @@ CREATE TABLE Booking (
         CHECK (status IN ('BOOKED', 'CANCELLED', 'COMPLETED'))
 ) ENGINE=InnoDB;
 
+-- View showing active upcoming bookings.
+CREATE OR REPLACE VIEW UpcomingBookings AS
+SELECT b.booking_id, l.starts_at, b.student_id, b.horse_id
+FROM Booking b
+         JOIN Lesson l ON b.lesson_id = l.lesson_id
+WHERE b.status = 'BOOKED'
+  AND l.starts_at > NOW();
+
+CREATE OR REPLACE VIEW ActiveHorses AS
+SELECT
+    h.horse_id,
+    h.name,
+    h.age,
+    h.bookable,
+    p.minimum_rider_length,
+    fh.minimum_rider_age,
+    CASE
+        WHEN p.horse_id IS NOT NULL THEN 'PONY'
+        WHEN fh.horse_id IS NOT NULL THEN 'FULLSIZE'
+        ELSE 'UNKNOWN'
+        END AS horse_type
+FROM Horse h
+         LEFT JOIN Pony p ON h.horse_id = p.horse_id
+         LEFT JOIN FullSizeHorse fh ON h.horse_id = fh.horse_id
+WHERE h.is_active = TRUE;
+
 
 
 SHOW TABLES;
