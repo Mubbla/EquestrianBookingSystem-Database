@@ -38,13 +38,13 @@ Wait until the `mysql` service reports `(healthy)`. The container exposes MySQL 
 
 Connect to the MySQL instance in DBeaver (or via the MySQL CLI) using host `127.0.0.1`, port `3320`, and the `MYSQL_USER` / `MYSQL_PASSWORD` credentials from `.env`. Execute the scripts in order:
 
-1. **`database-design/01_schema.sql`** — Drops and recreates `EquestrianBookingSystem` with all tables, constraints, and indexes.
+1. **`database-design/01_schema.sql`** — Drops and recreates `EquestrianBookingSystem` with all tables, constraints, indexes, and views (`ActiveHorses`, `UpcomingBookings`).
 2. **`database-design/02_test_data.sql`** — Populates the database with realistic synthetic test data (people, students, owners, school/private horses, lessons, and historical/active bookings).
 
 > **Warning:** `01_schema.sql` begins with `DROP DATABASE IF EXISTS EquestrianBookingSystem;`. Re-running it resets the database and erases any changes made through the application.
 
 Additional reference files in `database-design/`:
-- **`database-design/03_queries.sql`** — Standalone demonstration queries covering CRUD, `LIKE` search, sorting/pagination, multi-table `JOIN`s, `GROUP BY` aggregation reports, and the `UpcomingBookings` view.
+- **`database-design/03_queries.sql`** — Standalone demonstration queries covering CRUD, `LIKE` search, sorting/pagination, multi-table `JOIN`s, `GROUP BY` aggregation reports, and `SELECT` queries using the `ActiveHorses` and `UpcomingBookings` views.
 - **`database-design/04_project_queries.sql`** — Reference documentation of all parameterized SQL queries executed by the Java JDBC services.
 
 ## 3. Run the Java Application
@@ -79,7 +79,7 @@ docker compose up -d
 Additional documentation and design artifacts are located in the `docs/` directory:
 
 - **`docs/database-diagram.png`** — EER diagram illustrating entities, ISA hierarchies, cardinalities, and keys.
-- **`docs/database-notes.md`** — Technical summary of the relational schema, constraints, and business rules.
+- **`docs/database-notes.md`** — Technical summary of the relational schema, constraints, views, and business rules.
 - **`docs/testing.md`** — Verified manual console test cases covering valid bookings, rule rejections, constraints, and cancellations.
 - **`docs/reflection.pdf`** — Reflection covering normalization (3NF), referential integrity (ensuring all foreign keys point to valid existing records), transactions, and SQL security.
 
@@ -87,16 +87,15 @@ Additional documentation and design artifacts are located in the `docs/` directo
 
 ```text
 database-design/
-  01_schema.sql            DDL script for database, tables, keys, and constraints
+  01_schema.sql            DDL script for database, tables, keys, constraints, and views
   02_test_data.sql         Synthetic test data for initial setup
-  03_queries.sql           Demonstration queries (CRUD, search, reports, view)
+  03_queries.sql           Demonstration queries (CRUD, search, reports, views)
   04_project_queries.sql   Reference of parameterized queries used in Java
 docs/
   database-diagram.png     EER diagram
-  database-notes.md        Technical summary of schema and business rules
+  database-notes.md        Technical summary of schema, views, and business rules
   testing.md               Verified manual test cases
-  REFLECTION.md            Architectural reflection (Markdown source)
-  reflektion.pdf           Architectural reflection (PDF deliverable)
+  reflection.pdf           Reflection (PDF deliverable)
 src/
   app/                     Application entry point (Main.java)
   console/                 Console UI, menu handlers, input validation, and formatting

@@ -18,3 +18,8 @@ See `docs/` for the EER diagram and `database-design/` for schema, test data, an
 - **No Double Bookings (with History Kept):** `Booking` uses a generated column `active_flag` (`1` when `status = 'BOOKED'`, otherwise `NULL`) inside `UNIQUE` indexes on `(student_id, lesson_id, active_flag)` and `(horse_id, lesson_id, active_flag)`. This prevents double-booking active lessons while allowing unlimited `CANCELLED`/`COMPLETED` rows.
 - **Soft Deletion:** Deactivating a student or horse sets `is_active = FALSE` instead of deleting rows, preserving past bookings (`ON DELETE RESTRICT` on `Booking` foreign keys).
 - **Atomic Booking Checks:** `BookingDatabaseService.createBooking()` uses a conditional `INSERT ... SELECT` to verify active status, `bookable = TRUE`, rider age/height requirements, future lesson time, and remaining lesson capacity in one step.
+
+## Database Views
+
+- **`ActiveHorses`:** Joins active horses (`is_active = TRUE`) with their `Pony` and `FullSizeHorse` subtype requirements. Used by `HorseDatabaseService` when listing horses in the console application and in `03_queries.sql`.
+- **`UpcomingBookings`:** Encapsulates active future bookings (`status = 'BOOKED'` and `starts_at > NOW()`), demonstrated with `SELECT` queries in `03_queries.sql`.
