@@ -23,3 +23,7 @@ See `docs/` for the EER diagram and `database-design/` for schema, test data, an
 
 - **`ActiveHorses`:** Joins active horses (`is_active = TRUE`) with their `Pony` and `FullSizeHorse` subtype requirements. Used by `HorseDatabaseService` when listing horses in the console application and in `03_queries.sql`.
 - **`UpcomingBookings`:** Encapsulates active future bookings (`status = 'BOOKED'` and `starts_at > NOW()`), demonstrated with `SELECT` queries in `03_queries.sql`.
+
+## Future Improvements
+
+The current booking rules prevent the same horse from being booked more than once for the same lesson. A future improvement would be to prevent a horse from being assigned to different lessons whose times overlap.

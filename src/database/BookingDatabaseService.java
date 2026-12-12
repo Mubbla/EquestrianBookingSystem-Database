@@ -155,8 +155,8 @@ public class BookingDatabaseService {
                 // the horse is not bookable, or the student does not meet the requirements.
                 if (!rs.next()) {
                     throw new IllegalStateException(
-                            "Bokningen nekades: kontrollera att eleven och hästen är aktiva, "
-                                    + "att hästen är bokningsbar och att eleven uppfyller hästens krav."
+                            "Hästen kan inte bokas för eleven.\n" +
+                            "Kontrollera att ryttaren uppfyller bokningskraven."
                     );
                 }
             }
