@@ -38,13 +38,13 @@ Wait until the `mysql` service reports `(healthy)`. The container exposes MySQL 
 
 Connect to the MySQL instance in DBeaver (or via the MySQL CLI) using host `127.0.0.1`, port `3320`, and the `MYSQL_USER` / `MYSQL_PASSWORD` credentials from `.env`. Execute the scripts in order:
 
-1. **`database-design/01_schema.sql`** — Drops and recreates `EquestrianBookingSystem` with all tables, constraints, indexes, and views (`ActiveHorses`, `UpcomingBookings`).
+1. **`database-design/01_schema.sql`** — Drops and recreates `EquestrianBookingSystem` with all tables, constraints, indexes, and views (`v_ActiveHorses`, `v_UpcomingBookings`).
 2. **`database-design/02_test_data.sql`** — Populates the database with realistic synthetic test data (people, students, owners, school/private horses, lessons, and historical/active bookings).
 
 > **Warning:** `01_schema.sql` begins with `DROP DATABASE IF EXISTS EquestrianBookingSystem;`. Re-running it resets the database and erases any changes made through the application.
 
 Additional reference files in `database-design/`:
-- **`database-design/03_queries.sql`** — Standalone demonstration queries covering CRUD, `LIKE` search, sorting/pagination, multi-table `JOIN`s, `GROUP BY` aggregation reports, and `SELECT` queries using the `ActiveHorses` and `UpcomingBookings` views.
+- **`database-design/03_queries.sql`** — Standalone demonstration queries covering CRUD, `LIKE` search, sorting/pagination, multi-table `JOIN`s, `GROUP BY` aggregation reports, and `SELECT` queries using the `v_ActiveHorses` and `v_UpcomingBookings` views.
 - **`database-design/04_project_sql.sql`** — Reference documentation of all parameterized SQL queries executed by the Java JDBC services.
 
 ## 3. Run the Java Application
@@ -73,6 +73,29 @@ Restart the database later with:
 ```shell
 docker compose up -d
 ```
+
+## Backup and Restore
+
+The named Docker volume `mysql_data` keeps the database files when the container is stopped. 
+It is not a separate backup. Create a SQL dump from PowerShell in the project root while 
+the MySQL service is healthy. These commands create the dump inside the container and then
+copy it to the project folder:
+
+    docker compose exec -T mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --events --triggers --databases "$MYSQL_DATABASE" > /tmp/equestrian-backup.sql'
+    docker compose cp mysql:/tmp/equestrian-backup.sql .\equestrian-backup.sql
+
+To restore the dump, first make sure the target is a disposable or intentionally selected
+database: importing replaces database objects and data. Start the MySQL service, copy the
+dump into the container, and import it as the database administrator:
+
+    docker compose cp .\equestrian-backup.sql mysql:/tmp/equestrian-backup.sql
+    docker compose exec -T mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /tmp/equestrian-backup.sql'
+
+Verify the restored database by checking that the expected tables and views exist and that
+representative row counts and application queries return expected results. The dump does
+not back up MySQL accounts or grants. On a fresh Compose installation, the configured `.env` 
+values initialize `MYSQL_USER`; any separately created accounts and grants must be recreated
+separately.
 
 ## Documentation
 

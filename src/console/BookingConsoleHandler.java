@@ -121,6 +121,7 @@ public class BookingConsoleHandler {
                 // Mark the booking as CANCELLED in the database.
                 if (bookingDatabaseService.cancelBooking(bookingId)) {
                     System.out.println("Avbokningen lyckades: " + activeBookings.get(bookingId));
+                    return;
                 } else {
                     printer.printError("Ingen aktiv bokning hittades med det id:t.");
                 }

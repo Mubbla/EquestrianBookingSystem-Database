@@ -25,16 +25,16 @@ SET status = 'CANCELLED'
 WHERE b.booking_id = 6
   AND b.status = 'BOOKED';
 
--- Finds bookable active horses whose name contains the letter 'x' using the ActiveHorses view.
+-- Finds bookable active horses whose name contains the letter 'x' using the v_ActiveHorses view.
 SELECT *
-FROM ActiveHorses
+FROM v_ActiveHorses
 WHERE bookable = TRUE
   AND name LIKE '%x%';
 
--- Returns the first three active horses in alphabetical order using the ActiveHorses view.
+-- Returns the first three active horses in alphabetical order using the v_ActiveHorses view.
 -- OFFSET 0 means that no rows are skipped.
 SELECT horse_id, name, age, horse_type, bookable
-FROM ActiveHorses
+FROM v_ActiveHorses
 ORDER BY name ASC
     LIMIT 3 OFFSET 0;
 
@@ -62,7 +62,7 @@ WHERE lesson_id = 99
 -- Queries the UpcomingBookings view (defined in 01_schema.sql)
 -- to find active future bookings for a specific horse.
 SELECT *
-FROM UpcomingBookings
+FROM v_UpcomingBookings
 WHERE horse_id = 1
 ORDER BY starts_at ASC;
 
