@@ -17,6 +17,7 @@ public class DatabaseConnection {
             );
         }
 
+        // DriverManager is a JDBC class.
         return DriverManager.getConnection(url, user, password);
     }
 }

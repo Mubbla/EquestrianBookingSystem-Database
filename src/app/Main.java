@@ -25,7 +25,8 @@ public class Main {
                     bookingDatabaseService
             );
             consoleUI.start();
-        } catch (SQLException e) {
+        } // Database connection closes automatically here.
+        catch (SQLException e) {
             System.out.println("Databasanslutningen misslyckades: " + e.getMessage());
         }
 

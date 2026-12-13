@@ -185,7 +185,7 @@ public class HorseDatabaseService {
                         ELSE 'Okänd typ'
                     END AS details,
                     CASE WHEN bookable THEN 'Bokningsbar' ELSE 'Ej bokningsbar' END AS bookable_status
-                FROM ActiveHorses
+                FROM v_ActiveHorses
                 ORDER BY horse_id ASC
                 LIMIT ? OFFSET ?
                 """;
