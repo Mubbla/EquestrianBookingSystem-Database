@@ -76,35 +76,31 @@ docker compose up -d
 
 ## Backup and Restore
 
-The named Docker volume `mysql_data` keeps the database files when the container is stopped. 
-It is not a separate backup. Create a SQL dump from PowerShell in the project root while 
-the MySQL service is healthy. These commands create the dump inside the container and then
-copy it to the project folder:
+The named Docker volume `mysql_data` keeps the database files when the container is stopped. It is not a separate backup. Create a SQL dump from PowerShell in the project root while the MySQL service is healthy. These commands create the dump inside the container and then copy it to the project folder:
 
-    docker compose exec -T mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --events --triggers --databases "$MYSQL_DATABASE" > /tmp/equestrian-backup.sql'
-    docker compose cp mysql:/tmp/equestrian-backup.sql .\equestrian-backup.sql
+```powershell
+docker compose exec -T mysql sh -c 'exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --routines --events --triggers --databases "$MYSQL_DATABASE" > /tmp/equestrian-backup.sql'
+docker compose cp mysql:/tmp/equestrian-backup.sql .\equestrian-backup.sql
+```
 
-To restore the dump, first make sure the target is a disposable or intentionally selected
-database: importing replaces database objects and data. Start the MySQL service, copy the
-dump into the container, and import it as the database administrator:
+To restore the dump, first make sure the target is a disposable or intentionally selected database: importing replaces database objects and data. Start the MySQL service, copy the dump into the container, and import it as the database administrator:
 
-    docker compose cp .\equestrian-backup.sql mysql:/tmp/equestrian-backup.sql
-    docker compose exec -T mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /tmp/equestrian-backup.sql'
+```powershell
+docker compose cp .\equestrian-backup.sql mysql:/tmp/equestrian-backup.sql
+docker compose exec -T mysql sh -c 'exec mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /tmp/equestrian-backup.sql'
+```
 
-Verify the restored database by checking that the expected tables and views exist and that
-representative row counts and application queries return expected results. The dump does
-not back up MySQL accounts or grants. On a fresh Compose installation, the configured `.env` 
-values initialize `MYSQL_USER`; any separately created accounts and grants must be recreated
-separately.
+Verify the restored database by checking that the expected tables and views exist and that representative row counts and application queries return expected results. The dump does not back up MySQL accounts or grants. On a fresh Compose installation, the configured `.env` values initialize `MYSQL_USER`; any separately created accounts and grants must be recreated separately.
+
+`docs/reflection.pdf` covers how views behave after a restore and the verification status of this procedure.
 
 ## Documentation
 
 Additional documentation and design artifacts are located in the `docs/` directory:
 
 - **`docs/database-diagram.png`** — EER diagram illustrating entities, ISA hierarchies, cardinalities, and keys.
-- **`docs/DATABASE_NOTES.md`** — Technical summary of the relational schema, constraints, views, and business rules.
 - **`docs/TESTING.md`** — Verified manual console test cases covering valid bookings, rule rejections, constraints, and cancellations.
-- **`docs/reflection.pdf`** — Reflection covering normalization (3NF), referential integrity (ensuring all foreign keys point to valid existing records), transactions, and SQL security.
+- **`docs/reflection.pdf`** — Reflection covering normalization (3NF), referential integrity and business rules (ensuring all foreign keys point to valid existing records), transactions, indexing and query plan, views, SQL security and access, backup and restore status, and future improvements.
 
 ## Project Structure
 
@@ -113,11 +109,10 @@ database-design/
   01_schema.sql            DDL script for database, tables, keys, constraints, and views
   02_test_data.sql         Synthetic test data for initial setup
   03_queries.sql           Demonstration queries (CRUD, search, reports, views)
-  04_project_sql.sql   Reference of parameterized queries used in Java
+  04_project_sql.sql       Reference of parameterized queries used in Java
 docs/
   database-diagram.png     EER diagram
-  DATABASE_NOTES.md        Technical summary of schema, views, and business rules
-  TESTING.md            Verified manual test cases
+  TESTING.md               Verified manual test cases
   reflection.pdf           Reflection (PDF deliverable)
 src/
   app/                     Application entry point (Main.java)

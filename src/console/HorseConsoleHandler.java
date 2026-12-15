@@ -19,7 +19,7 @@ public class HorseConsoleHandler {
 
     public void listAllHorses() {
         printer.printHeader("Alla hästar");
-        int pageSize = 10;
+        int pageSize = 10;  // Limit
         int page = 0;
 
         try {
